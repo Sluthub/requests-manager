@@ -24,6 +24,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version: ${{ matrix.node }}
@@ -32,6 +33,13 @@ jobs:
           version: 10.24.0
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
+      - name: Qualify changed native archive consumers
+        if: github.event_name == 'pull_request'
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- patches bin/check-native-archives.mjs; then
+            exit 0
+          fi
+          node bin/check-native-archives.mjs --build-sqlite
       - name: Lint
         run: pnpm lint
       - name: Check formatting
@@ -55,6 +63,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 2
       - name: Build the production image
         run: docker build --build-arg COMMIT_TAG="$GITHUB_SHA" --tag requests-node26:ci .
       - name: Exercise native modules on Alpine
@@ -91,6 +100,16 @@ jobs:
             console.log('Node 26 Alpine: sqlite3, bcrypt and sharp passed');
           })().catch(error => {console.error(error); process.exitCode = 1;});
           JS
+      - name: Compile SQLite with the changed archive consumers on Alpine
+        if: github.event_name == 'pull_request'
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- patches bin/check-native-archives.mjs; then
+            exit 0
+          fi
+          docker run --rm --user 0:0 --entrypoint sh requests-node26:ci -ec '
+              apk add --no-cache python3 make g++
+              node bin/check-native-archives.mjs --build-sqlite
+            '
       - name: Start the application with an empty container database
         run: |
           docker run --detach --network none --name requests-node26-smoke requests-node26:ci
