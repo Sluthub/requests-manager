@@ -20,7 +20,7 @@ overrides:
   js-yaml@>=4.0.0 <4.3.2: 4.3.2
   uuid@<11.1.1: 11.1.1
   postcss-selector-parser@<7.1.6: 7.1.6
-  execa@5.1.1>cross-spawn: 7.1.0
+  execa@5.1.1>cross-spawn: 7.1.2
   faye-websocket@0.11.4>websocket-driver: 0.8.0
   sockjs@0.3.24>websocket-driver: 0.8.0
 
@@ -2948,8 +2948,8 @@ packages:
       typescript:
         optional: true
 
-  cross-spawn@7.1.0:
-    resolution: {integrity: sha512-/PHUIV1x/hZLpJN8KmyV2aYkT8pll4RjQ59TmhwkL/9B4HdOtlBQ2pos6iB2cfVRzpGHk3HXlRa8sdVYrPjIYw==}
+  cross-spawn@7.1.2:
+    resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
     engines: {node: '>= 8'}
 
   crypto-js@4.2.0:
@@ -10506,7 +10506,7 @@ snapshots:
     optionalDependencies:
       typescript: 7.0.2
 
-  cross-spawn@7.1.0:
+  cross-spawn@7.1.2:
     dependencies:
       path-key: 3.1.1
       shebang-command: 2.0.0
@@ -11000,7 +11000,7 @@ snapshots:
 
   execa@5.1.1:
     dependencies:
-      cross-spawn: 7.1.0
+      cross-spawn: 7.1.2
       get-stream: 6.0.1
       human-signals: 2.1.0
       is-stream: 2.0.1
