@@ -7,7 +7,7 @@
     "preinstall": "npx only-allow pnpm",
     "postinstall": "next telemetry disable",
     "dev": "nodemon -e ts,json,yml --watch server --watch seerr-api.yml --exec 'ts-node -r tsconfig-paths/register --files --project server/tsconfig.json server/index.ts'",
-    "build:server": "tsc --project server/tsconfig.build.json && copyfiles -u 2 server/templates/**/*.{html,pug} dist/templates && copyfiles -u 2 \"server/i18n/locale/*.json\" dist/i18n && tsc-alias -p server/tsconfig.build.json",
+    "build:server": "tsc --project server/tsconfig.build.json && node bin/copy-build-assets.mjs && tsc-alias -p server/tsconfig.build.json",
     "build:next": "next build",
     "build": "pnpm build:next && pnpm build:server",
     "lint": "eslint \"./server/**/*.{ts,tsx}\" \"./src/**/*.{ts,tsx}\" --cache",
@@ -96,7 +96,7 @@
     "reflect-metadata": "^0.2.2",
     "semver": "7.7.4",
     "sharp": "^0.35.5",
-    "sqlite3": "^5.1.7",
+    "sqlite3": "^6.0.1",
     "swagger-ui-express": "5.0.1",
     "swr": "2.4.1",
     "tailwind-merge": "^2.6.1",
@@ -149,7 +149,6 @@
     "baseline-browser-mapping": "^2.11.27",
     "commander": "^14.0.3",
     "commitizen": "4.3.1",
-    "copyfiles": "2.4.1",
     "cy-mobile-commands": "0.3.0",
     "cypress": "15.21.2",
     "cz-conventional-changelog": "3.3.0",
@@ -203,6 +202,9 @@
     ]
   },
   "pnpm": {
+    "patchedDependencies": {
+      "commitizen@4.3.1": "patches/commitizen@4.3.1.patch"
+    },
     "onlyBuiltDependencies": [
       "@swc/core",
       "bcrypt",
@@ -212,7 +214,7 @@
     ],
     "overrides": {
       "follow-redirects@>=1.16.0 <1.16.2": "1.16.2",
-      "sqlite3>node-gyp": "8.4.1",
+      "sqlite3>node-gyp": "12.4.0",
       "body-parser@>=2.0.0 <2.4.0": "2.4.0",
       "fast-uri@>=3.0.0 <3.1.9": "3.1.9",
       "systeminformation@>=5.0.0 <5.33.16": "5.33.16",
@@ -228,13 +230,11 @@
       "ip-address": "^10.7.5",
       "lodash": "^4.18.1",
       "tmp": "^0.2.6",
-      "http-proxy-agent@4.0.1>@tootallnate/once": "2.0.1",
       "qs@>=6.11.1 <6.15.2": "6.16.1",
       "uuid@<11.1.1": "11.1.1",
       "postcss-selector-parser@<7.1.6": "7.1.6",
-      "@jest/reporters>glob": "14.0.6",
-      "jest-config>glob": "14.0.6",
-      "jest-runtime>glob": "14.0.6",
+      "@formatjs/ts-transformer@4.4.4>ts-jest": "-",
+      "commitizen@4.3.1>glob": "14.0.6",
       "typeorm>glob": "14.0.6",
       "@typescript-eslint/typescript-estree>minimatch": "11.0.10",
       "nodemon>minimatch": "11.0.10"

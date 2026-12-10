@@ -1,62 +1,96 @@
 import assert from 'node:assert/strict';
-import { EventEmitter } from 'node:events';
 import http from 'node:http';
 import { createRequire } from 'node:module';
-import { test } from 'node:test';
+import { connect, type Socket } from 'node:net';
+import { test, type TestContext } from 'node:test';
 
 const sqliteRequire = createRequire(require.resolve('sqlite3/package.json'));
 const buildRequire = createRequire(
   sqliteRequire.resolve('node-gyp/package.json')
 );
-const fetchRequire = createRequire(
-  buildRequire.resolve('make-fetch-happen/package.json')
-);
-const proxyRequire = createRequire(
-  fetchRequire.resolve('http-proxy-agent/package.json')
-);
-const once = proxyRequire('@tootallnate/once').default;
+const { version } = buildRequire('./package.json');
+const { download } = buildRequire('./lib/download.js');
 
-test('native-build proxy event waits settle when aborted', async () => {
-  const emitter = new EventEmitter();
-  const controller = new AbortController();
-  const pending = once(emitter, 'connect', { signal: controller.signal });
-  controller.abort();
-  await assert.rejects(pending, { name: 'AbortError' });
-  assert.equal(emitter.listenerCount('connect'), 0);
-  assert.equal(emitter.listenerCount('error'), 0);
-});
-
-test('native-build proxy agent still forwards HTTP after the event-library update', async () => {
-  const proxy = http.createServer((request, response) => {
-    assert.equal(request.url, 'http://127.0.0.1:1/package');
-    response.end('proxied');
+async function listen(t: TestContext, server: http.Server) {
+  const sockets = new Set<Socket>();
+  server.on('connection', (socket) => {
+    sockets.add(socket);
+    socket.once('close', () => sockets.delete(socket));
   });
-  await new Promise<void>((resolve) => proxy.listen(0, '127.0.0.1', resolve));
-  const address = proxy.address();
+  t.after(async () => {
+    for (const socket of sockets) socket.destroy();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  });
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const address = server.address();
   assert.ok(address && typeof address !== 'string');
-  const ProxyAgent = fetchRequire('http-proxy-agent');
-  const agent = new ProxyAgent(`http://127.0.0.1:${address.port}`);
-  try {
-    const body = await new Promise<string>((resolve, reject) => {
-      const request = http.get(
-        'http://127.0.0.1:1/package',
-        { agent },
-        (response) => {
-          let result = '';
-          response.setEncoding('utf8');
-          response.on('data', (chunk) => (result += chunk));
-          response.on('end', () => resolve(result));
-          response.on('error', reject);
-        }
-      );
-      request.on('error', reject);
-      request.setTimeout(2000, () =>
-        request.destroy(new Error('proxy timeout'))
-      );
+  return address.port;
+}
+
+function downloadThrough(port: number, url: string) {
+  return download(
+    {
+      version,
+      opts: {
+        proxy: 'http://127.0.0.1:' + port,
+        noproxy: 'localhost.invalid',
+      },
+    },
+    url
+  );
+}
+
+test(
+  'SQLite native-build downloader forwards HTTP through a CONNECT proxy',
+  { timeout: 5000 },
+  async (t) => {
+    const target = http.createServer((request, response) => {
+      assert.equal(request.url, '/package');
+      response.end('proxied');
     });
-    assert.equal(body, 'proxied');
-  } finally {
-    agent.destroy();
-    await new Promise<void>((resolve) => proxy.close(() => resolve()));
+    const targetPort = await listen(t, target);
+    const proxy = http.createServer();
+    let tunnels = 0;
+    proxy.on('connect', (request, socket, head) => {
+      assert.equal(request.url, '127.0.0.1:' + targetPort);
+      const upstream = connect(targetPort, '127.0.0.1', () => {
+        tunnels += 1;
+        socket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
+        upstream.write(head);
+        socket.pipe(upstream).pipe(socket);
+      });
+      upstream.once('error', () => socket.destroy());
+      upstream.once('close', () => socket.destroy());
+      socket.once('close', () => upstream.destroy());
+    });
+    const proxyPort = await listen(t, proxy);
+    const response = await downloadThrough(
+      proxyPort,
+      'http://127.0.0.1:' + targetPort + '/package'
+    );
+    assert.equal(response.status, 200);
+    assert.equal(await response.text(), 'proxied');
+    assert.equal(tunnels, 1);
   }
-});
+);
+
+test(
+  'SQLite native-build downloader rejects refused proxy tunnels',
+  { timeout: 5000 },
+  async (t) => {
+    const proxy = http.createServer();
+    let attempts = 0;
+    proxy.on('connect', (_request, socket) => {
+      attempts += 1;
+      socket.end('HTTP/1.1 407 Proxy Authentication Required\r\n\r\n');
+    });
+    const port = await listen(t, proxy);
+    await assert.rejects(
+      downloadThrough(port, 'http://127.0.0.1:' + port + '/package')
+    );
+    assert.equal(attempts, 1);
+  }
+);
