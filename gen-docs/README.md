@@ -56,3 +56,7 @@ The YAML overrides stay within their existing major versions. The scoped
 retaining the API used by `copy-webpack-plugin` and `css-minimizer-webpack-plugin`;
 version 7 requires Node 20,
 which is covered by this workspace's Node 22 requirement.
+
+The scoped `css-what` overrides use the patched ESM release. Some selector
+consumers still load it from CommonJS, so the docs build requires Node 22.12
+or later.
