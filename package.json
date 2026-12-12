@@ -203,7 +203,9 @@
   },
   "pnpm": {
     "patchedDependencies": {
-      "commitizen@4.3.1": "patches/commitizen@4.3.1.patch"
+      "commitizen@4.3.1": "patches/commitizen@4.3.1.patch",
+      "node-gyp@12.4.0": "patches/node-gyp@12.4.0.patch",
+      "sqlite3@6.0.1": "patches/sqlite3@6.0.1.patch"
     },
     "onlyBuiltDependencies": [
       "@swc/core",
@@ -221,7 +223,7 @@
       "@types/express-session": "1.18.2",
       "@types/react": "19.2.14",
       "@types/react-dom": "19.2.3",
-      "tar": "7.5.21",
+      "tar": "8.1.7",
       "handlebars": "^4.7.9",
       "proxy-addr": "^2.0.8",
       "multer": "^2.5.0",
@@ -233,6 +235,11 @@
       "qs@>=6.11.1 <6.15.2": "6.16.1",
       "uuid@<11.1.1": "11.1.1",
       "postcss-selector-parser@<7.1.6": "7.1.6",
+      "cheerio-select@1.6.0>css-what": "8.1.0",
+      "cheerio-select@2.1.0>css-what": "8.1.0",
+      "css-select@4.3.0>css-what": "8.1.0",
+      "css-select@5.2.2>css-what": "8.1.0",
+      "svgo@3.3.5>css-what": "8.1.0",
       "@formatjs/ts-transformer@4.4.4>ts-jest": "-",
       "commitizen@4.3.1>glob": "14.0.6",
       "typeorm>glob": "14.0.6",

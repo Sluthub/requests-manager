@@ -50,7 +50,7 @@
     ]
   },
   "engines": {
-    "node": ">=22.0"
+    "node": ">=22.12.0"
   },
   "pnpm": {
     "patchedDependencies": {
@@ -72,6 +72,10 @@
       "js-yaml@>=4.0.0 <4.3.2": "4.3.2",
       "uuid@<11.1.1": "11.1.1",
       "postcss-selector-parser@<7.1.6": "7.1.6",
+      "cheerio-select@2.1.0>css-what": "8.1.0",
+      "css-select@4.3.0>css-what": "8.1.0",
+      "css-select@5.2.2>css-what": "8.1.0",
+      "svgo@3.3.5>css-what": "8.1.0",
       "execa@5.1.1>cross-spawn": "7.1.2",
       "faye-websocket@0.11.4>websocket-driver": "0.8.3",
       "sockjs@0.3.24>websocket-driver": "0.8.3",
