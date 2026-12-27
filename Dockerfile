@@ -60,7 +60,14 @@ ARG COMMIT_TAG
 ENV NODE_ENV=production
 ENV COMMIT_TAG=${COMMIT_TAG}
 
-RUN apk add --no-cache tzdata
+# Retain the Alpine release while allowing newer security rebuilds in that branch.
+RUN apk add --no-cache tzdata \
+    'busybox>=1.37.0-r35' \
+    'busybox-binsh>=1.37.0-r35' \
+    'ssl_client>=1.37.0-r35' \
+    'libcrypto3>=3.5.10-r0' \
+    'libssl3>=3.5.10-r0' \
+    'zlib>=1.4-r0'
 
 # Replace the complete npm release so old bundled dependencies are absent at runtime.
 RUN --network=none --mount=type=bind,from=npm-runtime-archive,source=/npm.tgz,target=/tmp/npm-runtime.tgz \
