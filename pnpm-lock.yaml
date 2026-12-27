@@ -5,6 +5,16 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
+  cheerio-select@1.6.0>domutils: 4.1.2
+  cheerio-select@2.1.0>domutils: 4.1.2
+  cheerio@1.0.0>domutils: 4.1.2
+  css-select@4.3.0>domutils: 4.1.2
+  css-select@5.2.2>domutils: 4.1.2
+  htmlparser2@10.1.0>domutils: 4.1.2
+  htmlparser2@5.0.1>domutils: 4.1.2
+  htmlparser2@6.1.0>domutils: 4.1.2
+  htmlparser2@8.0.2>domutils: 4.1.2
+  htmlparser2@9.1.0>domutils: 4.1.2
   follow-redirects@>=1.16.0 <1.16.2: 1.16.2
   sqlite3>node-gyp: 12.4.0
   body-parser@>=2.0.0 <2.4.0: 2.4.0
@@ -19,6 +29,7 @@ overrides:
   multer: ^2.5.0
   '@types/nodemailer': 8.0.2
   nodemailer: 10.1.4
+  node-schedule@2.1.1>cron-parser: 5.12.0
   ip-address: ^10.7.5
   lodash: ^4.18.1
   tmp: ^0.2.6
@@ -41,9 +52,15 @@ patchedDependencies:
   commitizen@4.3.1:
     hash: eb7fe3b51a77bad4f4e5750d25caafe3a843755c1ad71390540e30ec82e2f756
     path: patches/commitizen@4.3.1.patch
+  domutils@4.1.2:
+    hash: 4eda6a3bc56638fdeb746a0f854ff69fdd593006683728c052f26f27060a0c53
+    path: patches/domutils@4.1.2.patch
   node-gyp@12.4.0:
     hash: 0602638ee1f8a54e4eecc6da0fc1aa2fc89c05a20df72969087f8fa5b21fa515
     path: patches/node-gyp@12.4.0.patch
+  node-schedule@2.1.1:
+    hash: 69b6074f3072c3d64acd018f974ca76bd4186d3b188a3e39fb4c3be0ba3f39f0
+    path: patches/node-schedule@2.1.1.patch
   sqlite3@6.0.1:
     hash: bfd8626cf4f37020b9c53e71b304787b3e80de4a434a3768572021af6cce14c9
     path: patches/sqlite3@6.0.1.patch
@@ -174,7 +191,7 @@ importers:
         version: 12.4.0(patch_hash=0602638ee1f8a54e4eecc6da0fc1aa2fc89c05a20df72969087f8fa5b21fa515)
       node-schedule:
         specifier: 2.1.1
-        version: 2.1.1
+        version: 2.1.1(patch_hash=69b6074f3072c3d64acd018f974ca76bd4186d3b188a3e39fb4c3be0ba3f39f0)
       nodemailer:
         specifier: 10.1.4
         version: 10.1.4
@@ -3690,10 +3707,9 @@ packages:
   create-require@1.1.1:
     resolution: {integrity: sha512-dcKFX3jn0MpIaXjisoRvexIJVEKzaq7z2rZKxf+MSr9TkdmHmsU4m2lcLojrj/FHl8mk5VxMmYA+ftRkP/3oKQ==}
 
-  cron-parser@4.9.0:
-    resolution: {integrity: sha512-p0SaNjrHOnQeR8/VnfGbmg9te2kfyYSQ7Sc/j/6DtPL3JQvKxmjO9TSjNFpujqV3vEYYBvNNvXSxzyksBWAx1Q==}
-    engines: {node: '>=12.0.0'}
-    deprecated: v4 is no longer maintained, upgrade to v5
+  cron-parser@5.12.0:
+    resolution: {integrity: sha512-yDoIDkBWB+pzzd556dl91UxHK+nTZN5HU7a6IONqIP9Ai3YiOuP/FshROunHxE1ty3T4lbFY4Twewr2wANi4xQ==}
+    engines: {node: '>=18'}
 
   cronstrue@3.14.0:
     resolution: {integrity: sha512-XnW4vuK/jPJjmTyDWiej1Zq36Od7ITwxaV2O1pzHZuyMVvdy7NAvyvIBzybt+idqSpfqYuoDG7uf/ocGtJVWxA==}
@@ -3923,8 +3939,16 @@ packages:
   dom-serializer@2.0.0:
     resolution: {integrity: sha512-wIkAryiqt/nV5EQKqQpo3SToSOV9J0DnbJqwK7Wv/Trc92zIAYZ4FlMu+JPFW1DfGFt81ZTCGgDEabffXeLyJg==}
 
+  dom-serializer@3.2.0:
+    resolution: {integrity: sha512-qSwy2wBIDAEcElArdIvo2TIarfWJuyKrtmNFPQ43l3ADeEdvXxTcmjFKb+Xw+1ryolATMQLCsecVnypTnFeHKg==}
+    engines: {node: '>=20.19.0'}
+
   domelementtype@2.3.0:
     resolution: {integrity: sha512-OLETBj6w0OsagBwdXnPdN0cnMfF9opN69co+7ZrbfPGrdpPVNBUj02spi6B1N7wChLQiPn4CSH/zJvXw56gmHw==}
+
+  domelementtype@3.0.0:
+    resolution: {integrity: sha512-umCQid3jKbDmVjx8jGaW7uUykm4DEUeyV21hPxNMo2nV955DhUThwqyOIDtreepP31hl84X7G5U9ZfsWvIB3Pg==}
+    engines: {node: '>=20.19.0'}
 
   domhandler@3.3.0:
     resolution: {integrity: sha512-J1C5rIANUbuYK+FuFL98650rihynUOEzRLxW+90bKZRWB6A1X1Tf82GxR1qAWLyfNPRvjqfip3Q5tdYlmAa9lA==}
@@ -3938,11 +3962,13 @@ packages:
     resolution: {integrity: sha512-cgwlv/1iFQiFnU96XXgROh8xTeetsnJiDsTc7TYCLFd9+/WNkIqPTxiM/8pSd8VIrhXGTf1Ny1q1hquVqDJB5w==}
     engines: {node: '>= 4'}
 
-  domutils@2.8.0:
-    resolution: {integrity: sha512-w96Cjofp72M5IIhpjgobBimYEfoPjx1Vx0BSX9P30WBdZW2WIKU0T1Bd0kz2eNZ9ikjKgHbEyKx8BB6H1L3h3A==}
+  domhandler@6.0.1:
+    resolution: {integrity: sha512-gYzvtM72ZtxQO0T048kd6HWSbbGCNOUwcnfQ01cqIJ4X2IYKFFHZ5mKvrQETcFXxsRObZulDaKmy//R7TPtsBg==}
+    engines: {node: '>=20.19.0'}
 
-  domutils@3.2.2:
-    resolution: {integrity: sha512-6kZKyUajlDuqlHKVX1w7gyslj9MPIXzIFiz/rGu35uC1wMi+kMhQwGhl4lt9unC9Vb9INnY9Z3/ZA3+FhASLaw==}
+  domutils@4.1.2:
+    resolution: {integrity: sha512-oSgrKh9KaGyxAsJSThQksmgAExC1H+pns6jiR63KYshmOIO96L5mt77RwcjsVT9SyRH/AyjLOVqORK49HQ+XAg==}
+    engines: {node: '>=20.19.0'}
 
   dot-case@3.0.4:
     resolution: {integrity: sha512-Kv5nKlh6yRrdrGvxeJ2e5y2eRUpkUosIW4A2AS38zwSz27zu7ufDwQPi5Jhs3XAlGNetl3bmnGhQsMtkKJnj3w==}
@@ -10354,7 +10380,7 @@ snapshots:
       css-what: 8.1.0
       domelementtype: 2.3.0
       domhandler: 4.3.1
-      domutils: 2.8.0
+      domutils: 4.1.2(patch_hash=4eda6a3bc56638fdeb746a0f854ff69fdd593006683728c052f26f27060a0c53)
 
   cheerio-select@2.1.0:
     dependencies:
@@ -10363,14 +10389,14 @@ snapshots:
       css-what: 8.1.0
       domelementtype: 2.3.0
       domhandler: 5.0.3
-      domutils: 3.2.2
+      domutils: 4.1.2(patch_hash=4eda6a3bc56638fdeb746a0f854ff69fdd593006683728c052f26f27060a0c53)
 
   cheerio@1.0.0:
     dependencies:
       cheerio-select: 2.1.0
       dom-serializer: 2.0.0
       domhandler: 5.0.3
-      domutils: 3.2.2
+      domutils: 4.1.2(patch_hash=4eda6a3bc56638fdeb746a0f854ff69fdd593006683728c052f26f27060a0c53)
       encoding-sniffer: 0.2.1
       htmlparser2: 9.1.0
       parse5: 8.1.1
@@ -10645,7 +10671,7 @@ snapshots:
 
   create-require@1.1.1: {}
 
-  cron-parser@4.9.0:
+  cron-parser@5.12.0:
     dependencies:
       luxon: 3.7.2
 
@@ -10662,7 +10688,7 @@ snapshots:
       boolbase: 1.0.0
       css-what: 8.1.0
       domhandler: 4.3.1
-      domutils: 2.8.0
+      domutils: 4.1.2(patch_hash=4eda6a3bc56638fdeb746a0f854ff69fdd593006683728c052f26f27060a0c53)
       nth-check: 2.1.1
 
   css-select@5.2.2:
@@ -10670,7 +10696,7 @@ snapshots:
       boolbase: 1.0.0
       css-what: 8.1.0
       domhandler: 5.0.3
-      domutils: 3.2.2
+      domutils: 4.1.2(patch_hash=4eda6a3bc56638fdeb746a0f854ff69fdd593006683728c052f26f27060a0c53)
       nth-check: 2.1.1
 
   css-tree@2.2.1:
@@ -10923,7 +10949,15 @@ snapshots:
       domhandler: 5.0.3
       entities: 4.5.0
 
+  dom-serializer@3.2.0:
+    dependencies:
+      domelementtype: 3.0.0
+      domhandler: 6.0.1
+      entities: 9.0.0
+
   domelementtype@2.3.0: {}
+
+  domelementtype@3.0.0: {}
 
   domhandler@3.3.0:
     dependencies:
@@ -10937,17 +10971,15 @@ snapshots:
     dependencies:
       domelementtype: 2.3.0
 
-  domutils@2.8.0:
+  domhandler@6.0.1:
     dependencies:
-      dom-serializer: 1.4.1
-      domelementtype: 2.3.0
-      domhandler: 4.3.1
+      domelementtype: 3.0.0
 
-  domutils@3.2.2:
+  domutils@4.1.2(patch_hash=4eda6a3bc56638fdeb746a0f854ff69fdd593006683728c052f26f27060a0c53):
     dependencies:
-      dom-serializer: 2.0.0
-      domelementtype: 2.3.0
-      domhandler: 5.0.3
+      dom-serializer: 3.2.0
+      domelementtype: 3.0.0
+      domhandler: 6.0.1
 
   dot-case@3.0.4:
     dependencies:
@@ -11970,7 +12002,7 @@ snapshots:
     dependencies:
       domelementtype: 2.3.0
       domhandler: 5.0.3
-      domutils: 3.2.2
+      domutils: 4.1.2(patch_hash=4eda6a3bc56638fdeb746a0f854ff69fdd593006683728c052f26f27060a0c53)
       entities: 7.0.1
     optional: true
 
@@ -11978,28 +12010,28 @@ snapshots:
     dependencies:
       domelementtype: 2.3.0
       domhandler: 3.3.0
-      domutils: 2.8.0
+      domutils: 4.1.2(patch_hash=4eda6a3bc56638fdeb746a0f854ff69fdd593006683728c052f26f27060a0c53)
       entities: 2.2.0
 
   htmlparser2@6.1.0:
     dependencies:
       domelementtype: 2.3.0
       domhandler: 4.3.1
-      domutils: 2.8.0
+      domutils: 4.1.2(patch_hash=4eda6a3bc56638fdeb746a0f854ff69fdd593006683728c052f26f27060a0c53)
       entities: 2.2.0
 
   htmlparser2@8.0.2:
     dependencies:
       domelementtype: 2.3.0
       domhandler: 5.0.3
-      domutils: 3.2.2
+      domutils: 4.1.2(patch_hash=4eda6a3bc56638fdeb746a0f854ff69fdd593006683728c052f26f27060a0c53)
       entities: 4.5.0
 
   htmlparser2@9.1.0:
     dependencies:
       domelementtype: 2.3.0
       domhandler: 5.0.3
-      domutils: 3.2.2
+      domutils: 4.1.2(patch_hash=4eda6a3bc56638fdeb746a0f854ff69fdd593006683728c052f26f27060a0c53)
       entities: 4.5.0
 
   http-errors@2.0.1:
@@ -13034,9 +13066,9 @@ snapshots:
 
   node-releases@2.0.57: {}
 
-  node-schedule@2.1.1:
+  node-schedule@2.1.1(patch_hash=69b6074f3072c3d64acd018f974ca76bd4186d3b188a3e39fb4c3be0ba3f39f0):
     dependencies:
-      cron-parser: 4.9.0
+      cron-parser: 5.12.0
       long-timeout: 0.1.1
       sorted-array-functions: 1.3.0
 

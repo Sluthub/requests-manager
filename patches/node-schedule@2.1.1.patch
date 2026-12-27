@@ -1,0 +1,30 @@
+diff --git a/lib/Invocation.js b/lib/Invocation.js
+--- a/lib/Invocation.js
++++ b/lib/Invocation.js
+@@ -3,3 +3,3 @@
+ const lt = require('long-timeout')
+-const CronDate = require('cron-parser/lib/date')
++const { CronDate, CronExpression } = require('cron-parser')
+ const sorted = require('sorted-array-functions')
+@@ -258,4 +258,4 @@
+-      if (cinv.recurrenceRule.recurs || cinv.recurrenceRule._endDate === null) {
++      if (cinv.recurrenceRule.recurs || cinv.recurrenceRule instanceof CronExpression) {
+         const inv = scheduleNextRecurrence(cinv.recurrenceRule, cinv.job, cinv.fireDate, cinv.endDate);
+         if (inv !== null) {
+           inv.job.trackInvocation(inv);
+diff --git a/lib/Job.js b/lib/Job.js
+--- a/lib/Job.js
++++ b/lib/Job.js
+@@ -3,4 +3,3 @@
+ const events = require('events')
+-const cronParser = require('cron-parser')
+-const CronDate = require('cron-parser/lib/date')
++const { CronDate, CronExpressionParser } = require('cron-parser')
+ const sorted = require('sorted-array-functions')
+@@ -216,5 +215,5 @@
+   try {
+-    const res = cronParser.parseExpression(spec, {currentDate: start, tz: tz});
++    const res = CronExpressionParser.parse(spec, {currentDate: start, tz: tz});
+     inv = scheduleNextRecurrence(res, self, start, end);
+     if (inv !== null) {
+       success = self.trackInvocation(inv);

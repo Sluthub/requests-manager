@@ -203,8 +203,10 @@
   },
   "pnpm": {
     "patchedDependencies": {
+      "domutils@4.1.2": "patches/domutils@4.1.2.patch",
       "commitizen@4.3.1": "patches/commitizen@4.3.1.patch",
       "node-gyp@12.4.0": "patches/node-gyp@12.4.0.patch",
+      "node-schedule@2.1.1": "patches/node-schedule@2.1.1.patch",
       "sqlite3@6.0.1": "patches/sqlite3@6.0.1.patch"
     },
     "onlyBuiltDependencies": [
@@ -215,6 +217,16 @@
       "sqlite3"
     ],
     "overrides": {
+      "cheerio-select@1.6.0>domutils": "4.1.2",
+      "cheerio-select@2.1.0>domutils": "4.1.2",
+      "cheerio@1.0.0>domutils": "4.1.2",
+      "css-select@4.3.0>domutils": "4.1.2",
+      "css-select@5.2.2>domutils": "4.1.2",
+      "htmlparser2@10.1.0>domutils": "4.1.2",
+      "htmlparser2@5.0.1>domutils": "4.1.2",
+      "htmlparser2@6.1.0>domutils": "4.1.2",
+      "htmlparser2@8.0.2>domutils": "4.1.2",
+      "htmlparser2@9.1.0>domutils": "4.1.2",
       "follow-redirects@>=1.16.0 <1.16.2": "1.16.2",
       "sqlite3>node-gyp": "12.4.0",
       "body-parser@>=2.0.0 <2.4.0": "2.4.0",
@@ -229,6 +241,7 @@
       "multer": "^2.5.0",
       "@types/nodemailer": "8.0.2",
       "nodemailer": "10.1.4",
+      "node-schedule@2.1.1>cron-parser": "5.12.0",
       "ip-address": "^10.7.5",
       "lodash": "^4.18.1",
       "tmp": "^0.2.6",

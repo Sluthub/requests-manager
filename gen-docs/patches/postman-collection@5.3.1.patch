@@ -1,0 +1,47 @@
+diff --git a/lib/superstring/dynamic-variables.js b/lib/superstring/dynamic-variables.js
+--- a/lib/superstring/dynamic-variables.js
++++ b/lib/superstring/dynamic-variables.js
+@@ -1,2 +1,42 @@
+-var faker = require('@faker-js/faker/locale/en'),
++// Postman 5 expects Faker 5 names. Keep the public dynamic variable names,
++// zero-argument generators and output types while using the English Faker 10 API.
++const { faker: en } = require('@faker-js/faker/locale/en');
++const image = { dataUri: en.image.dataUri, imageUrl: () => 'http://placeimg.com/640/480' };
++for (const category of ['abstract', 'animals', 'business', 'cats', 'city', 'food', 'nightlife',
++    'fashion', 'people', 'nature', 'sports', 'transport']) {
++    image[category] = () => image.imageUrl() + '/' + category;
++}
++
++var faker = {
++        ...en,
++        address: {
++            ...en.location,
++            streetName: en.location.street,
++            latitude: () => en.location.latitude().toFixed(4),
++            longitude: () => en.location.longitude().toFixed(4)
++        },
++        commerce: { ...en.commerce, color: en.color.human },
++        company: {
++            ...en.company,
++            companyName: en.company.name,
++            companySuffix: () => en.helpers.arrayElement(en.definitions.company.legal_entity_type),
++            bs: en.company.buzzPhrase,
++            bsAdjective: en.company.buzzAdjective,
++            bsBuzz: en.company.buzzVerb,
++            bsNoun: en.company.buzzNoun
++        },
++        datatype: { ...en.datatype, number: en.number.int, uuid: en.string.uuid },
++        finance: { ...en.finance, account: () => en.finance.accountNumber(8), mask: () => en.string.numeric(4) },
++        image,
++        internet: {
++            ...en.internet,
++            userName: en.internet.username,
++            color: en.color.rgb,
++            ip: en.internet.ipv4,
++            password: () => en.string.alphanumeric(15)
++        },
++        name: { ...en.person, findName: en.person.fullName },
++        phone: { phoneNumberFormat: () => en.helpers.replaceSymbols('###-###-####') },
++        random: { arrayElement: en.helpers.arrayElement, word: en.word.sample, alphaNumeric: () => en.string.alphanumeric(1) }
++    },
+     uuid = require('uuid'),

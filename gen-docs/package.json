@@ -50,13 +50,22 @@
     ]
   },
   "engines": {
-    "node": ">=22.12.0"
+    "node": "^22.13.0 || ^23.5.0 || >=24.0.0"
   },
   "pnpm": {
     "patchedDependencies": {
-      "@faker-js/faker@5.5.3": "patches/@faker-js__faker@5.5.3.patch"
+      "domutils@4.1.2": "../patches/domutils@4.1.2.patch",
+      "postman-collection@5.3.1": "patches/postman-collection@5.3.1.patch"
     },
     "overrides": {
+      "cheerio-select@2.1.0>domutils": "4.1.2",
+      "cheerio@1.0.0-rc.12>domutils": "4.1.2",
+      "cheerio@1.2.0>domutils": "4.1.2",
+      "css-select@4.3.0>domutils": "4.1.2",
+      "css-select@5.2.2>domutils": "4.1.2",
+      "htmlparser2@10.1.0>domutils": "4.1.2",
+      "htmlparser2@6.1.0>domutils": "4.1.2",
+      "htmlparser2@8.0.2>domutils": "4.1.2",
       "follow-redirects@>=1.16.0 <1.16.2": "1.16.2",
       "joi@>=17.1.1 <17.13.9": "17.13.9",
       "@docusaurus/core>tinypool": "2.1.2",
@@ -81,6 +90,7 @@
       "faye-websocket@0.11.4>websocket-driver": "0.8.3",
       "sockjs@0.3.24>websocket-driver": "0.8.3",
       "postman-code-generators@2.1.1>shelljs": "0.10.0",
+      "postman-collection@5.3.1>@faker-js/faker": "10.6.0",
       "postman-collection@5.3.1>semver": "7.8.6"
     }
   }
