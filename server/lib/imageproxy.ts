@@ -297,12 +297,15 @@ class ImageProxy {
   ): Promise<ImageResponse | null> {
     try {
       const directory = join(this.getCacheDirectory(), cacheKey);
-      const { baseURL, resource } = imageRequest(
+      const { baseURL, resource, params } = imageRequest(
         path,
         this.baseUrl,
         getHostname
       );
-      const response = await this.axios.get(`${baseURL}/${resource}`, {
+      const response = await this.axios.get(resource, {
+        baseURL,
+        allowAbsoluteUrls: false,
+        params,
         beforeRedirect: (destination) => {
           if (!imageRedirectAllowed(baseURL, destination)) {
             throw new Error('Invalid image redirect');

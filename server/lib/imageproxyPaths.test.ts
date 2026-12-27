@@ -15,18 +15,60 @@ const cdn = 'https://image.tmdb.org';
 const media = () => 'http://library.example:8096/jellyfin';
 
 it('keeps artwork on the configured CDN and preserves nested avatar paths', () => {
+  const id = 'a'.repeat(32);
   assert.deepEqual(imageRequest('/t/p/w500/title art.jpg', cdn, media), {
     baseURL: cdn,
-    resource: 't/p/w500/title%20art.jpg',
-  });
-  assert.deepEqual(imageRequest(`${media()}/UserImage?UserId=123`, '', media), {
-    baseURL: 'http://library.example:8096',
-    resource: 'jellyfin/UserImage?UserId=123',
+    resource: '/t/p/w500/title%20art.jpg',
   });
   assert.equal(
-    imageRequest('https://gravatar.com/avatar/123?size=200', '', media).baseURL,
-    'https://gravatar.com'
+    imageRequest(
+      '/t/p/w780_filter(duotone,ffffff,bababa)//logo.png',
+      cdn,
+      media
+    ).resource,
+    '/t/p/w780_filter(duotone%2Cffffff%2Cbababa)/logo.png'
   );
+  assert.equal(
+    imageRequest(
+      '/banners/episodes/42/poster.jpg',
+      'https://artworks.thetvdb.com',
+      media
+    ).resource,
+    '/banners/episodes/42/poster.jpg'
+  );
+  assert.deepEqual(
+    imageRequest(media() + '/UserImage?UserId=' + id, '', media),
+    {
+      baseURL: 'http://library.example:8096',
+      resource: '/jellyfin/UserImage',
+      params: { UserId: id },
+    }
+  );
+  assert.deepEqual(
+    imageRequest(
+      media() + '/Users/' + id + '/Images/Primary?quality=90',
+      '',
+      media
+    ),
+    {
+      baseURL: 'http://library.example:8096',
+      resource: '/jellyfin/Users/' + id + '/Images/Primary',
+      params: { quality: 90 },
+    }
+  );
+  assert.deepEqual(
+    imageRequest(
+      'https://gravatar.com/avatar/' + id + '?default=mm&size=200',
+      '',
+      media
+    ),
+    {
+      baseURL: 'https://gravatar.com',
+      resource: '/avatar/' + id,
+      params: { default: 'mm', size: 200 },
+    }
+  );
+  assert.throws(() => imageRequest(media() + '/other', '', media));
   assert.throws(() =>
     imageRequest('https://other.example/poster.jpg', '', media)
   );

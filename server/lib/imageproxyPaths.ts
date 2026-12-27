@@ -19,31 +19,89 @@ export async function imageExtension(bytes: Buffer, contentType: string) {
 
 const gravatar = 'https://gravatar.com';
 
-// Artwork uses a fixed CDN. Only the avatar proxy (no CDN) accepts an
-// absolute URL, from Gravatar or the configured Jellyfin/Emby service.
+const tmdb = 'https://image.tmdb.org';
+const tvdb = 'https://artworks.thetvdb.com';
+
+function artworkPath(input: string) {
+  // TMDB transforms can include parentheses and commas. Some callers
+  // append an already slash-prefixed poster to the size directory.
+  if (!input.startsWith('/') || input.startsWith('//'))
+    throw new Error('Invalid artwork path');
+  const parts = input
+    .slice(1)
+    .split('/')
+    .filter(Boolean)
+    .map(decodeURIComponent);
+  if (
+    !parts.length ||
+    parts.some(
+      (part) => !/^[\w(), .-]+$/.test(part) || part === '.' || part === '..'
+    )
+  ) {
+    throw new Error('Invalid artwork segment');
+  }
+  return parts.map((part) => encodeURIComponent(part)).join('/');
+}
+
 export function imageRequest(
   input: string,
   cdn: string,
   mediaServer: () => string
 ) {
-  const parsed = new URL(input, cdn || undefined);
-  const baseURL =
-    cdn ||
-    (parsed.origin === gravatar ? gravatar : new URL(mediaServer()).origin);
-  if (
-    (cdn && !input.startsWith('/')) ||
-    parsed.origin !== baseURL ||
-    !['http:', 'https:'].includes(parsed.protocol) ||
-    parsed.username ||
-    parsed.password ||
-    parsed.pathname.startsWith('//')
-  ) {
-    throw new Error('Invalid image destination');
+  if (cdn === tmdb && input.startsWith('/t/p/')) {
+    return { baseURL: tmdb, resource: '/t/p/' + artworkPath(input.slice(4)) };
   }
-  return {
-    baseURL,
-    resource: parsed.pathname.slice(1) + parsed.search,
-  };
+  if (cdn === tvdb) {
+    return { baseURL: tvdb, resource: '/' + artworkPath(input) };
+  }
+  if (cdn) throw new Error('Invalid artwork provider or path');
+
+  const avatar =
+    /^https:\/\/gravatar\.com\/avatar\/([a-f0-9]{32})\?default=mm&size=200$/.exec(
+      input
+    );
+  if (avatar) {
+    return {
+      baseURL: gravatar,
+      resource: '/avatar/' + encodeURIComponent(avatar[1]),
+      params: { default: 'mm', size: 200 },
+    };
+  }
+
+  // Rebuild the avatar endpoint from the administrator's server URL. Never
+  // use the input's authority, base path or arbitrary query parameters.
+  const configured = mediaServer();
+  const server = new URL(configured);
+  if (
+    !['http:', 'https:'].includes(server.protocol) ||
+    server.username ||
+    server.password ||
+    server.search ||
+    server.hash ||
+    !input.startsWith(configured + '/')
+  ) {
+    throw new Error('Invalid media server');
+  }
+  const suffix = input.slice(configured.length);
+  const baseURL = server.origin;
+  const prefix = server.pathname.replace(/\/+$/, '');
+  const jellyfin = /^\/UserImage\?UserId=([a-f0-9-]{32,36})$/i.exec(suffix);
+  if (jellyfin)
+    return {
+      baseURL,
+      resource: prefix + '/UserImage',
+      params: { UserId: jellyfin[1] },
+    };
+  const emby =
+    /^\/Users\/([a-f0-9-]{32,36})\/Images\/Primary\?quality=90$/i.exec(suffix);
+  if (emby)
+    return {
+      baseURL,
+      resource:
+        prefix + '/Users/' + encodeURIComponent(emby[1]) + '/Images/Primary',
+      params: { quality: 90 },
+    };
+  throw new Error('Invalid avatar endpoint');
 }
 
 export function imageRedirectAllowed(
