@@ -179,14 +179,23 @@ const NotificationsDiscord = () => {
               autoDismiss: true,
               appearance: 'success',
             });
-          } catch {
+          } catch (error) {
             if (toastId) {
               removeToast(toastId);
             }
-            addToast(intl.formatMessage(messages.toastDiscordTestFailed), {
-              autoDismiss: true,
-              appearance: 'error',
-            });
+            addToast(
+              intl.formatMessage(
+                axios.isAxiosError(error) &&
+                  error.response?.data?.code ===
+                    'NOTIFICATION_ENDPOINT_REQUIRED'
+                  ? globalMessages.saveNotificationEndpoint
+                  : messages.toastDiscordTestFailed
+              ),
+              {
+                autoDismiss: true,
+                appearance: 'error',
+              }
+            );
           } finally {
             setIsTesting(false);
           }

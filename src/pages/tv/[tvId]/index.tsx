@@ -1,4 +1,5 @@
 import TvDetails from '@app/components/TvDetails';
+import { parseTmdbId } from '@app/utils/parseTmdbId';
 import { getHostAndPort } from '@app/utils/urlHelper';
 import type { TvDetails as TvDetailsType } from '@server/models/Tv';
 import axios from 'axios';
@@ -15,9 +16,15 @@ const TvPage: NextPage<TvPageProps> = ({ tv }) => {
 export const getServerSideProps: GetServerSideProps<TvPageProps> = async (
   ctx
 ) => {
+  const tvId = parseTmdbId(ctx.params?.tvId);
+  if (tvId === undefined) {
+    return { notFound: true };
+  }
+
   const response = await axios.get<TvDetailsType>(
-    `http://${getHostAndPort()}/api/v1/tv/${ctx.query.tvId}`,
+    `http://${getHostAndPort()}/api/v1/tv/${tvId}`,
     {
+      maxRedirects: 0,
       headers: ctx.req?.headers?.cookie
         ? { cookie: ctx.req.headers.cookie }
         : undefined,

@@ -1692,6 +1692,7 @@
   "i18n.retry": "Retry",
   "i18n.retrying": "Retrying…",
   "i18n.save": "Save Changes",
+  "i18n.saveNotificationEndpoint": "Check the destination URL and save custom destinations before testing.",
   "i18n.saving": "Saving…",
   "i18n.settings": "Settings",
   "i18n.showingresults": "Showing <strong>{from}</strong> to <strong>{to}</strong> of <strong>{total}</strong> results",

@@ -33,6 +33,8 @@ const globalMessages = defineMessages('i18n', {
   test: 'Test',
   testing: 'Testing…',
   save: 'Save Changes',
+  saveNotificationEndpoint:
+    'Check the destination URL and save custom destinations before testing.',
   saving: 'Saving…',
   import: 'Import',
   importing: 'Importing…',

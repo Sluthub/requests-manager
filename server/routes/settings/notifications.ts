@@ -4,6 +4,7 @@ import { Notification } from '@server/lib/notifications';
 import type { NotificationAgent } from '@server/lib/notifications/agents/agent';
 import DiscordAgent from '@server/lib/notifications/agents/discord';
 import EmailAgent from '@server/lib/notifications/agents/email';
+import { notificationEndpoint } from '@server/lib/notifications/agents/endpoint';
 import GotifyAgent from '@server/lib/notifications/agents/gotify';
 import NtfyAgent from '@server/lib/notifications/agents/ntfy';
 import PushbulletAgent from '@server/lib/notifications/agents/pushbullet';
@@ -17,6 +18,11 @@ import type { AvailableLocale } from '@server/types/languages';
 import { Router } from 'express';
 
 const notificationRoutes = Router();
+const endpointRequired = {
+  code: 'NOTIFICATION_ENDPOINT_REQUIRED',
+  message:
+    'Check the destination URL and save custom destinations before testing.',
+};
 
 const messages = defineMessages('notifications.test', {
   subject: 'Test Notification',
@@ -58,6 +64,16 @@ notificationRoutes.post('/discord/test', async (req, res, next) => {
     });
   }
 
+  if (
+    !notificationEndpoint(
+      'discord',
+      req.body?.options?.webhookUrl,
+      getSettings().notifications.agents.discord.options.webhookUrl
+    )
+  ) {
+    return res.status(400).json(endpointRequired);
+  }
+
   const discordAgent = new DiscordAgent(req.body);
   if (await sendTestNotification(discordAgent, req.user)) {
     return res.status(204).send();
@@ -90,6 +106,16 @@ notificationRoutes.post('/slack/test', async (req, res, next) => {
       status: 500,
       message: 'User information is missing from the request.',
     });
+  }
+
+  if (
+    !notificationEndpoint(
+      'slack',
+      req.body?.options?.webhookUrl,
+      getSettings().notifications.agents.slack.options.webhookUrl
+    )
+  ) {
+    return res.status(400).json(endpointRequired);
   }
 
   const slackAgent = new SlackAgent(req.body);
@@ -387,6 +413,16 @@ notificationRoutes.post('/gotify/test', async (req, res, next) => {
     });
   }
 
+  if (
+    !notificationEndpoint(
+      'gotify',
+      req.body?.options?.url,
+      getSettings().notifications.agents.gotify.options.url
+    )
+  ) {
+    return res.status(400).json(endpointRequired);
+  }
+
   const gotifyAgent = new GotifyAgent(req.body);
   if (await sendTestNotification(gotifyAgent, req.user)) {
     return res.status(204).send();
@@ -419,6 +455,16 @@ notificationRoutes.post('/ntfy/test', async (req, res, next) => {
       status: 500,
       message: 'User information is missing from the request.',
     });
+  }
+
+  if (
+    !notificationEndpoint(
+      'ntfy',
+      req.body?.options?.url,
+      getSettings().notifications.agents.ntfy.options.url
+    )
+  ) {
+    return res.status(400).json(endpointRequired);
   }
 
   const ntfyAgent = new NtfyAgent(req.body);

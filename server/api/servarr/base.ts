@@ -2,6 +2,7 @@ import ExternalAPI from '@server/api/externalapi';
 import type { AvailableCacheIds } from '@server/lib/cache';
 import cacheManager from '@server/lib/cache';
 import { getSettings, type DVRSettings } from '@server/lib/settings';
+import { serviceId, serviceUrl } from './endpoint';
 
 export interface SystemStatus {
   version: string;
@@ -80,9 +81,7 @@ interface QueueResponse<QueueItemAppendT> {
 
 class ServarrBase<QueueItemAppendT> extends ExternalAPI {
   static buildUrl(settings: DVRSettings, path?: string): string {
-    return `${settings.useSsl ? 'https' : 'http'}://${settings.hostname}:${
-      settings.port
-    }${settings.baseUrl ?? ''}${path}`;
+    return serviceUrl(settings, path);
   }
 
   protected apiName: string;
@@ -216,7 +215,7 @@ class ServarrBase<QueueItemAppendT> extends ExternalAPI {
     label: string;
   }): Promise<Tag> => {
     try {
-      const response = await this.axios.put<Tag>(`/tag/${id}`, {
+      const response = await this.axios.put<Tag>(`/tag/${serviceId(id)}`, {
         id,
         label,
       });

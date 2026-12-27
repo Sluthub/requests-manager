@@ -1,6 +1,7 @@
 import logger from '@server/logger';
 import type { AxiosResponse } from 'axios';
 import ServarrBase from './base';
+import { serviceId } from './endpoint';
 
 export interface SonarrSeason {
   seasonNumber: number;
@@ -135,7 +136,7 @@ class SonarrAPI extends ServarrBase<{
   ): Promise<SonarrSeries[]> {
     try {
       const response = await this.axios.get<SonarrSeries[]>('/series', {
-        params: { tvdbId },
+        params: { tvdbId: serviceId(tvdbId) },
       });
 
       return response.data;
@@ -149,7 +150,9 @@ class SonarrAPI extends ServarrBase<{
 
   public async getSeriesById(id: number): Promise<SonarrSeries> {
     try {
-      const response = await this.axios.get<SonarrSeries>(`/series/${id}`);
+      const response = await this.axios.get<SonarrSeries>(
+        `/series/${serviceId(id)}`
+      );
 
       return response.data;
     } catch (e) {
@@ -188,7 +191,7 @@ class SonarrAPI extends ServarrBase<{
     try {
       response = await this.axios.get<SonarrSeries[]>('/series/lookup', {
         params: {
-          term: `tvdb:${id}`,
+          term: `tvdb:${serviceId(id)}`,
         },
       });
     } catch (e) {
@@ -376,7 +379,7 @@ class SonarrAPI extends ServarrBase<{
   public async getEpisodes(seriesId: number): Promise<EpisodeResult[]> {
     try {
       const response = await this.axios.get<EpisodeResult[]>('/episode', {
-        params: { seriesId },
+        params: { seriesId: serviceId(seriesId) },
       });
       return response.data;
     } catch (e) {
@@ -440,7 +443,7 @@ class SonarrAPI extends ServarrBase<{
     }
 
     try {
-      await this.axios.delete(`/series/${id}`, {
+      await this.axios.delete(`/series/${serviceId(id)}`, {
         params: {
           deleteFiles: true,
           addImportExclusion: false,

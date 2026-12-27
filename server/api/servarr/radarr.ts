@@ -1,6 +1,7 @@
 import logger from '@server/logger';
 import type { AxiosResponse } from 'axios';
 import ServarrBase from './base';
+import { serviceId } from './endpoint';
 
 export interface RadarrMovieOptions {
   title: string;
@@ -86,7 +87,7 @@ class RadarrAPI extends ServarrBase<{ movieId: number }> {
   ): Promise<RadarrMovie[]> => {
     try {
       const response = await this.axios.get<RadarrMovie[]>('/movie', {
-        params: { tmdbId },
+        params: { tmdbId: serviceId(tmdbId) },
       });
 
       return response.data;
@@ -100,7 +101,9 @@ class RadarrAPI extends ServarrBase<{ movieId: number }> {
 
   public getMovie = async ({ id }: { id: number }): Promise<RadarrMovie> => {
     try {
-      const response = await this.axios.get<RadarrMovie>(`/movie/${id}`);
+      const response = await this.axios.get<RadarrMovie>(
+        `/movie/${serviceId(id)}`
+      );
 
       return response.data;
     } catch (e) {
@@ -115,7 +118,7 @@ class RadarrAPI extends ServarrBase<{ movieId: number }> {
     try {
       response = await this.axios.get<RadarrMovie[]>('/movie/lookup', {
         params: {
-          term: `tmdb:${id}`,
+          term: `tmdb:${serviceId(id)}`,
         },
       });
     } catch (e) {
@@ -297,7 +300,7 @@ class RadarrAPI extends ServarrBase<{ movieId: number }> {
     }
 
     try {
-      await this.axios.delete(`/movie/${id}`, {
+      await this.axios.delete(`/movie/${serviceId(id)}`, {
         params: {
           deleteFiles: true,
           addImportExclusion: false,

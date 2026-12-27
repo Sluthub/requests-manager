@@ -16,6 +16,17 @@ function getAxios(sonarr: SonarrAPI): AxiosInstance {
 describe('SonarrAPI removeSeries', () => {
   afterEach(() => mock.restoreAll());
 
+  it('refuses a fractional lookup result before dispatching a delete', async () => {
+    const sonarr = buildSonarr();
+    mock.method(getAxios(sonarr), 'get', async () => ({
+      data: [{ id: 1.5, title: 'Test Series' }],
+    }));
+    const del = mock.method(getAxios(sonarr), 'delete', async () => ({}));
+
+    await assert.rejects(() => sonarr.removeSeries(1234), /identifier/);
+    assert.strictEqual(del.mock.callCount(), 0);
+  });
+
   it('removes the series when it exists in the library', async () => {
     const sonarr = buildSonarr();
     mock.method(SonarrAPI.prototype, 'getSeriesByTvdbId', async () => ({

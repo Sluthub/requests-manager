@@ -165,6 +165,72 @@ function configureJellyfin() {
   settings.jellyfin.urlBase = '';
 }
 
+describe('POST /auth/jellyfin', () => {
+  it('only accepts a validated server address during initial setup', async (t) => {
+    configureJellyfin();
+    const settings = getSettings();
+    const initialized = settings.public.initialized;
+    t.after(() => {
+      settings.public.initialized = initialized;
+      configureJellyfin();
+    });
+    const login = t.mock.method(JellyfinAPI.prototype, 'login', async () => {
+      throw new ApiError(401, ApiErrorCode.InvalidCredentials);
+    });
+    const submit = (values: Record<string, unknown> = {}) =>
+      request(app)
+        .post('/auth/jellyfin')
+        .send({
+          username: 'Example User',
+          hostname: 'media.lan',
+          serverType: MediaServerType.JELLYFIN,
+          urlBase: '/media',
+          ...values,
+        });
+
+    assert.strictEqual((await submit()).status, 500);
+    settings.jellyfin.ip = '';
+    assert.strictEqual((await submit()).status, 500);
+    settings.main.mediaServerType = MediaServerType.NOT_CONFIGURED;
+    settings.public.initialized = true;
+    assert.strictEqual((await submit()).status, 500);
+    settings.public.initialized = false;
+    assert.strictEqual((await submit({ port: 0 })).status, 400);
+    assert.strictEqual((await submit({ hostname: 'not a host' })).status, 400);
+    assert.strictEqual((await submit({ urlBase: 'media' })).status, 400);
+    assert.strictEqual(login.mock.callCount(), 0);
+
+    assert.strictEqual((await submit()).status, 401);
+    assert.strictEqual(login.mock.callCount(), 1);
+    assert.strictEqual(settings.jellyfin.ip, '');
+  });
+
+  it('only submits a nonempty string username to Jellyfin', async (t) => {
+    configureJellyfin();
+    const login = t.mock.method(
+      JellyfinAPI.prototype,
+      'login',
+      async (username?: string) => {
+        assert.strictEqual(username, 'Example User');
+        throw new ApiError(401, ApiErrorCode.InvalidCredentials);
+      }
+    );
+
+    for (const username of [undefined, '', 123]) {
+      const res = await request(app).post('/auth/jellyfin').send({ username });
+      assert.strictEqual(res.status, 500);
+      assert.strictEqual(res.body.error, 'You must provide an username');
+    }
+    assert.strictEqual(login.mock.callCount(), 0);
+
+    const res = await request(app)
+      .post('/auth/jellyfin')
+      .send({ username: 'Example User' });
+    assert.strictEqual(res.status, 401);
+    assert.strictEqual(login.mock.callCount(), 1);
+  });
+});
+
 describe('POST /auth/jellyfin/quickconnect/initiate', () => {
   beforeEach(() => {
     initiateQCMock.mock.resetCalls();

@@ -1,5 +1,6 @@
 import logger from '@server/logger';
 import { proxyRequestInterceptor } from '@server/utils/customProxyAgent';
+import { getHostname } from '@server/utils/getHostname';
 import { userAgentRequestInterceptor } from '@server/utils/userAgent';
 import axios, { type AxiosInstance } from 'axios';
 import rateLimit, { type rateLimitOptions } from 'axios-rate-limit';
@@ -7,6 +8,11 @@ import { createHash } from 'crypto';
 import { promises } from 'fs';
 import mime from 'mime';
 import path, { join } from 'path';
+import {
+  imageCacheFile,
+  imageRedirectAllowed,
+  imageRequest,
+} from './imageproxyPaths';
 
 type ImageResponse = {
   meta: {
@@ -135,7 +141,7 @@ class ImageProxy {
 
   constructor(
     key: string,
-    baseUrl: string,
+    private readonly baseUrl: string,
     options: {
       cacheVersion?: number;
       rateLimitOptions?: rateLimitOptions;
@@ -145,7 +151,7 @@ class ImageProxy {
     this.cacheVersion = options.cacheVersion ?? 1;
     this.key = key;
     this.axios = axios.create({
-      baseURL: baseUrl,
+      allowAbsoluteUrls: false,
       headers: options.headers,
     });
     this.axios.interceptors.request.use(proxyRequestInterceptor);
@@ -265,7 +271,18 @@ class ImageProxy {
   ): Promise<ImageResponse | null> {
     try {
       const directory = join(this.getCacheDirectory(), cacheKey);
-      const response = await this.axios.get(path, {
+      const { baseURL, resource } = imageRequest(
+        path,
+        this.baseUrl,
+        getHostname
+      );
+      const response = await this.axios.get(resource, {
+        baseURL,
+        beforeRedirect: (destination) => {
+          if (!imageRedirectAllowed(baseURL, destination)) {
+            throw new Error('Invalid image redirect');
+          }
+        },
         responseType: 'arraybuffer',
       });
 
@@ -284,9 +301,17 @@ class ImageProxy {
         (typeof cacheControl === 'string' ? cacheControl : '0').split('=')[1]
       );
 
-      if (!maxAge) maxAge = 86400;
+      if (
+        !Number.isSafeInteger(maxAge) ||
+        maxAge <= 0 ||
+        maxAge > 2 ** 31 - 1
+      ) {
+        maxAge = 86400;
+      }
       const expireAt = Date.now() + maxAge * 1000;
-      const etag = (response.headers.etag ?? '').replace(/[^\w-]/g, '');
+      const etag = (response.headers.etag ?? '')
+        .replace(/[^\w-]/g, '')
+        .slice(0, 160);
 
       await this.writeToCacheDir(
         directory,
@@ -320,20 +345,20 @@ class ImageProxy {
 
   private async writeToCacheDir(
     dir: string,
-    extension: string | null,
+    extension: string,
     maxAge: number,
     expireAt: number,
     buffer: Buffer,
     etag: string
   ) {
-    const filename = join(dir, `${maxAge}.${expireAt}.${etag}.${extension}`);
+    const filename = imageCacheFile(dir, maxAge, expireAt, etag, extension);
 
     await promises.rm(dir, { force: true, recursive: true }).catch(() => {
       // do nothing
     });
 
     await promises.mkdir(dir, { recursive: true });
-    await promises.writeFile(filename, buffer);
+    await promises.writeFile(filename, buffer, { flag: 'wx' });
   }
 
   private getCacheKey(path: string) {

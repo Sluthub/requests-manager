@@ -59,9 +59,14 @@ export async function fetchIssues({
   return issues.slice(0, maxIssues);
 }
 
-export async function getIssue(issueNumber) {
+export async function getIssue(issueNumber, { optional = false } = {}) {
+  if (!Number.isSafeInteger(issueNumber) || issueNumber <= 0) {
+    throw new Error('Invalid issue number');
+  }
   const url = `${GITHUB_API}/repos/${GITHUB_REPOSITORY}/issues/${issueNumber}`;
-  const resp = await fetch(url, { headers: ghHeaders() });
+  const resp = await fetch(url, { headers: ghHeaders(), redirect: 'error' });
+
+  if (optional && (resp.status === 404 || resp.status === 410)) return null;
 
   if (!resp.ok) {
     throw new Error(`GitHub API error: ${resp.status} ${resp.statusText}`);
@@ -125,4 +130,55 @@ export function dotProduct(a, b) {
     sum += a[i] * b[i];
   }
   return sum;
+}
+
+// The downloaded index can shortlist issues, but only current repository
+// records and freshly computed scores may enter prompts or comments.
+export async function selectCandidates(issue, index, limit, extractor) {
+  const embed = async (issues) =>
+    (
+      await extractor(
+        issues.map((i) => issueText(i.title, i.body)),
+        {
+          pooling: EMBEDDING.pooling,
+          normalize: true,
+        }
+      )
+    ).tolist();
+  const [query] = await embed([issue]);
+  const shortlist = index.issues
+    .map(({ number }, i) => ({
+      number,
+      score: dotProduct(query, index.embeddings[i]),
+    }))
+    .filter(
+      ({ number, score }) =>
+        Number.isSafeInteger(number) &&
+        number > 0 &&
+        number !== issue.number &&
+        Number.isFinite(score) &&
+        score >= EMBEDDING.threshold
+    )
+    .sort((a, b) => b.score - a.score)
+    .map(({ number }) => number);
+
+  const current = [];
+  for (const number of [...new Set(shortlist)].slice(0, limit)) {
+    const record = await getIssue(number, { optional: true });
+    if (record && !record.pull_request && record.number === number) {
+      current.push(record);
+    }
+  }
+  if (!current.length) return [];
+  const vectors = await embed(current);
+  return current
+    .map(({ number, title, state, body }, i) => ({
+      number,
+      title,
+      state,
+      body_preview: (body || '').trim().slice(0, 500),
+      score: dotProduct(query, vectors[i]),
+    }))
+    .filter(({ score }) => score >= EMBEDDING.threshold)
+    .sort((a, b) => b.score - a.score);
 }

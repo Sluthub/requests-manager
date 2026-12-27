@@ -5,6 +5,7 @@ import RegionSelector from '@app/components/RegionSelector';
 import { encodeURIExtraParams } from '@app/hooks/useDiscover';
 import useSettings from '@app/hooks/useSettings';
 import defineMessages from '@app/utils/defineMessages';
+import { parseTmdbId } from '@app/utils/parseTmdbId';
 import { ArrowDownIcon, ArrowUpIcon } from '@heroicons/react/20/solid';
 import { CheckCircleIcon } from '@heroicons/react/24/solid';
 import type {
@@ -76,12 +77,14 @@ export const CompanySelector = ({
 
   useEffect(() => {
     const loadDefaultCompany = async (): Promise<void> => {
-      if (!defaultValue) {
+      const companyId = parseTmdbId(defaultValue);
+      if (companyId === undefined) {
+        setDefaultDataValue(null);
         return;
       }
 
       const response = await axios.get<ProductionCompany>(
-        `/api/v1/studio/${defaultValue}`
+        `/api/v1/studio/${companyId}`
       );
 
       const studio = response.data;
@@ -300,13 +303,18 @@ export const KeywordSelector = ({
 
   useEffect(() => {
     const loadDefaultKeywords = async (): Promise<void> => {
-      if (!defaultValue) {
+      if (typeof defaultValue !== 'string' || !defaultValue) {
         setSelectedValue(null);
         return;
       }
 
       const keywords = await Promise.all(
-        defaultValue.split(',').map(async (keywordId) => {
+        defaultValue.split(',').map(async (value) => {
+          const keywordId = parseTmdbId(value);
+          if (keywordId === undefined) {
+            return null;
+          }
+
           const keyword = await axios.get<Keyword | null>(
             `/api/v1/keyword/${keywordId}`
           );

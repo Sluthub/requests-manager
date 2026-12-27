@@ -167,12 +167,16 @@ async function mapWithConcurrency<T, R>(
   return results;
 }
 
+const PLEX_ACCOUNT = 'https://plex.tv';
+const PLEX_DISCOVER = 'https://discover.provider.plex.tv';
+const WATCHLIST = '/library/sections/watchlist/all';
+
 class PlexTvAPI extends ExternalAPI {
   private authToken: string;
 
   constructor(authToken: string) {
     super(
-      'https://plex.tv',
+      PLEX_ACCOUNT,
       {},
       {
         headers: {
@@ -185,6 +189,23 @@ class PlexTvAPI extends ExternalAPI {
     );
 
     this.authToken = authToken;
+  }
+
+  protected override serviceBase(endpoint: string): string {
+    switch (endpoint) {
+      case '/api/resources?includeHttps=1':
+      case '/users/account.json':
+      case '/api/users':
+      case '/api/v2/ping':
+        return PLEX_ACCOUNT;
+      case WATCHLIST:
+        return PLEX_DISCOVER;
+      default:
+        if (/^\/library\/metadata\/[a-zA-Z0-9_-]+$/.test(endpoint)) {
+          return PLEX_DISCOVER;
+        }
+        throw new Error('Unknown Plex service endpoint');
+    }
   }
 
   public async getDevices(): Promise<PlexDevice[]> {
@@ -303,13 +324,16 @@ class PlexTvAPI extends ExternalAPI {
   private async fetchWatchlistItemMetadata(watchlistItem: {
     ratingKey: string;
   }): Promise<PlexWatchlistItem | null> {
+    if (
+      typeof watchlistItem.ratingKey !== 'string' ||
+      !/^[a-zA-Z0-9_-]+$/.test(watchlistItem.ratingKey)
+    ) {
+      return null;
+    }
     let detailedResponse: MetadataResponse;
     try {
       detailedResponse = await this.getRolling<MetadataResponse>(
-        `/library/metadata/${watchlistItem.ratingKey}`,
-        {
-          baseURL: 'https://discover.provider.plex.tv',
-        }
+        `/library/metadata/${watchlistItem.ratingKey}`
       );
     } catch (e) {
       if (e.response?.status === 404) {
@@ -379,20 +403,17 @@ class PlexTvAPI extends ExternalAPI {
         this.authToken
       );
 
-      const response = await this.axios.get<WatchlistResponse>(
-        '/library/sections/watchlist/all',
-        {
-          params: {
-            'X-Plex-Container-Start': offset,
-            'X-Plex-Container-Size': size,
-          },
-          headers: {
-            'If-None-Match': cachedWatchlist?.etag,
-          },
-          baseURL: 'https://discover.provider.plex.tv',
-          validateStatus: (status) => status < 400, // Allow HTTP 304 to return without error
-        }
-      );
+      const response = await this.axios.get<WatchlistResponse>(WATCHLIST, {
+        params: {
+          'X-Plex-Container-Start': offset,
+          'X-Plex-Container-Size': size,
+        },
+        headers: {
+          'If-None-Match': cachedWatchlist?.etag,
+        },
+        validateStatus: (status) =>
+          (status >= 200 && status < 300) || status === 304,
+      });
 
       // If we don't recieve HTTP 304, the watchlist has been updated and we need to update the cache.
       if (response.status >= 200 && response.status <= 299) {

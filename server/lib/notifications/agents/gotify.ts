@@ -4,10 +4,10 @@ import globalMessages from '@server/i18n/globalMessages';
 import type { NotificationAgentGotify } from '@server/lib/settings';
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
-import axios from 'axios';
 import { Notification, hasNotificationType } from '..';
 import type { NotificationAgent, NotificationPayload } from './agent';
 import { BaseAgent } from './agent';
+import { postNotification } from './endpoint';
 
 interface GotifyPayload {
   title: string;
@@ -152,19 +152,20 @@ class GotifyAgent
       subject: payload.subject,
     });
     try {
-      const endpoint = `${settings.options.url}/message?token=${settings.options.token}`;
-      const notificationPayload = this.getNotificationPayload(type, payload);
-
-      await axios.post(endpoint, notificationPayload);
+      await postNotification(
+        'gotify',
+        settings.options.url,
+        getSettings().notifications.agents.gotify.options.url,
+        this.getNotificationPayload(type, payload),
+        { token: settings.options.token }
+      );
 
       return true;
-    } catch (e) {
+    } catch {
       logger.error('Error sending Gotify notification', {
         label: 'Notifications',
         type: Notification[type],
         subject: payload.subject,
-        errorMessage: e.message,
-        response: e?.response?.data,
       });
 
       return false;

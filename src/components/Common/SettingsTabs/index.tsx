@@ -76,6 +76,22 @@ const SettingsTabs = ({
 }) => {
   const router = useRouter();
   const { user: currentUser } = useUser();
+  const visibleRoutes = settingsRoutes.filter(
+    (route) =>
+      !route.hidden &&
+      (!route.requiredPermission ||
+        hasPermission(
+          route.requiredPermission,
+          currentUser?.permissions ?? 0,
+          route.permissionType
+        ))
+  );
+  const selectTab = (event: React.SyntheticEvent<HTMLSelectElement>) => {
+    const tab = visibleRoutes[event.currentTarget.selectedIndex];
+    if (tab && tab.route === event.currentTarget.value) {
+      router.push(tab.route);
+    }
+  };
 
   return (
     <>
@@ -85,43 +101,27 @@ const SettingsTabs = ({
         </label>
         <select
           id="tabs"
-          onChange={(e) => {
-            router.push(e.target.value);
-          }}
-          onBlur={(e) => {
-            router.push(e.target.value);
-          }}
+          onChange={selectTab}
+          onBlur={selectTab}
           defaultValue={
-            settingsRoutes.find((route) => !!router.pathname.match(route.regex))
+            visibleRoutes.find((route) => !!router.pathname.match(route.regex))
               ?.route
           }
           aria-label="Selected Tab"
         >
-          {settingsRoutes
-            .filter(
-              (route) =>
-                !route.hidden &&
-                (route.requiredPermission
-                  ? hasPermission(
-                      route.requiredPermission,
-                      currentUser?.permissions ?? 0,
-                      route.permissionType
-                    )
-                  : true)
-            )
-            .map((route, index) => (
-              <SettingsLink
-                tabType={tabType}
-                currentPath={router.pathname}
-                route={route.route}
-                regex={route.regex}
-                hidden={route.hidden ?? false}
-                isMobile
-                key={`mobile-settings-link-${index}`}
-              >
-                {route.text}
-              </SettingsLink>
-            ))}
+          {visibleRoutes.map((route, index) => (
+            <SettingsLink
+              tabType={tabType}
+              currentPath={router.pathname}
+              route={route.route}
+              regex={route.regex}
+              hidden={route.hidden ?? false}
+              isMobile
+              key={`mobile-settings-link-${index}`}
+            >
+              {route.text}
+            </SettingsLink>
+          ))}
         </select>
       </div>
       {tabType === 'button' ? (
@@ -144,29 +144,17 @@ const SettingsTabs = ({
       ) : (
         <div className="hide-scrollbar hidden overflow-x-scroll border-b border-gray-600 sm:block">
           <nav className="flex" data-testid="settings-nav-desktop">
-            {settingsRoutes
-              .filter(
-                (route) =>
-                  !route.hidden &&
-                  (route.requiredPermission
-                    ? hasPermission(
-                        route.requiredPermission,
-                        currentUser?.permissions ?? 0,
-                        route.permissionType
-                      )
-                    : true)
-              )
-              .map((route, index) => (
-                <SettingsLink
-                  tabType={tabType}
-                  currentPath={router.pathname}
-                  route={route.route}
-                  regex={route.regex}
-                  key={`standard-settings-link-${index}`}
-                >
-                  {route.text}
-                </SettingsLink>
-              ))}
+            {visibleRoutes.map((route, index) => (
+              <SettingsLink
+                tabType={tabType}
+                currentPath={router.pathname}
+                route={route.route}
+                regex={route.regex}
+                key={`standard-settings-link-${index}`}
+              >
+                {route.text}
+              </SettingsLink>
+            ))}
           </nav>
         </div>
       )}

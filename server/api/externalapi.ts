@@ -11,6 +11,20 @@ const DEFAULT_TTL = 300;
 // 10 seconds default rolling buffer (in ms)
 const DEFAULT_ROLLING_BUFFER = 10000;
 
+// API routes are relative to the configured service, including its proxy prefix.
+// Keep existing inline query strings separate from the path grammar.
+function servicePath(endpoint: string): string {
+  const [path] = endpoint.split('?', 1);
+  if (
+    !/^\/(?!\/)[a-zA-Z0-9._~/-]*$/.test(path) ||
+    path.split('/').some((part) => part === '.' || part === '..') ||
+    /[\\#\r\n\t]/.test(endpoint)
+  ) {
+    throw new Error('Invalid service endpoint');
+  }
+  return endpoint;
+}
+
 export interface ExternalAPIOptions {
   nodeCache?: CacheStore;
   headers?: Record<string, unknown>;
@@ -23,7 +37,7 @@ export interface ExternalAPIOptions {
 
 class ExternalAPI {
   protected axios: AxiosInstance;
-  private baseUrl: string;
+  private readonly baseUrl: string;
   private cache?: CacheStore;
 
   constructor(
@@ -32,7 +46,6 @@ class ExternalAPI {
     options: ExternalAPIOptions = {}
   ) {
     this.axios = axios.create({
-      baseURL: baseUrl,
       params,
       timeout: options.timeout,
       headers: {
@@ -41,7 +54,31 @@ class ExternalAPI {
         ...options.headers,
       },
     });
-    this.axios.interceptors.request.use(proxyRequestInterceptor);
+    this.axios.interceptors.request.use((config) => {
+      if (
+        config.baseURL !== undefined ||
+        config.socketPath ||
+        config.headers.has('Host')
+      ) {
+        throw new Error('Service destination cannot be overridden');
+      }
+
+      const base = this.serviceBase(config.url ?? '');
+      const parsed = new URL(base);
+      if (
+        !/^https?:\/\//i.test(base) ||
+        /[\\?#\s]/.test(base) ||
+        parsed.username ||
+        parsed.password
+      ) {
+        throw new Error('Invalid service base URL');
+      }
+
+      config.baseURL = base;
+      config.allowAbsoluteUrls = false;
+      config.maxRedirects = 0;
+      return proxyRequestInterceptor(config);
+    });
     this.axios.interceptors.request.use(userAgentRequestInterceptor);
 
     if (options.rateLimit) {
@@ -53,6 +90,11 @@ class ExternalAPI {
 
     this.baseUrl = baseUrl;
     this.cache = options.nodeCache;
+  }
+
+  protected serviceBase(endpoint: string): string {
+    servicePath(endpoint);
+    return this.baseUrl;
   }
 
   // transform runs before the cache write.
@@ -72,7 +114,7 @@ class ExternalAPI {
       return cachedItem;
     }
 
-    const response = await this.axios.get<T>(endpoint, config);
+    const response = await this.axios.get<T>(servicePath(endpoint), config);
     const data = options?.transform
       ? options.transform(response.data)
       : response.data;
@@ -100,7 +142,11 @@ class ExternalAPI {
       return cachedItem;
     }
 
-    const response = await this.axios.post<T>(endpoint, data, config);
+    const response = await this.axios.post<T>(
+      servicePath(endpoint),
+      data,
+      config
+    );
 
     if (this.cache && ttl !== 0) {
       this.cache.set(cacheKey, response.data, ttl ?? DEFAULT_TTL);
@@ -128,14 +174,14 @@ class ExternalAPI {
         keyTtl - (ttl ?? DEFAULT_TTL) * 1000 <
         Date.now() - DEFAULT_ROLLING_BUFFER
       ) {
-        this.axios.get<T>(endpoint, config).then((response) => {
+        this.axios.get<T>(servicePath(endpoint), config).then((response) => {
           this.cache?.set(cacheKey, response.data, ttl ?? DEFAULT_TTL);
         });
       }
       return cachedItem;
     }
 
-    const response = await this.axios.get<T>(endpoint, config);
+    const response = await this.axios.get<T>(servicePath(endpoint), config);
 
     if (this.cache && ttl !== 0) {
       this.cache.set(cacheKey, response.data, ttl ?? DEFAULT_TTL);

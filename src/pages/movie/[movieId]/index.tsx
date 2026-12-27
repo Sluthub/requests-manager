@@ -1,4 +1,5 @@
 import MovieDetails from '@app/components/MovieDetails';
+import { parseTmdbId } from '@app/utils/parseTmdbId';
 import { getHostAndPort } from '@app/utils/urlHelper';
 import type { MovieDetails as MovieDetailsType } from '@server/models/Movie';
 import axios from 'axios';
@@ -15,9 +16,15 @@ const MoviePage: NextPage<MoviePageProps> = ({ movie }) => {
 export const getServerSideProps: GetServerSideProps<MoviePageProps> = async (
   ctx
 ) => {
+  const movieId = parseTmdbId(ctx.params?.movieId);
+  if (movieId === undefined) {
+    return { notFound: true };
+  }
+
   const response = await axios.get<MovieDetailsType>(
-    `http://${getHostAndPort()}/api/v1/movie/${ctx.query.movieId}`,
+    `http://${getHostAndPort()}/api/v1/movie/${movieId}`,
     {
+      maxRedirects: 0,
       headers: ctx.req?.headers?.cookie
         ? { cookie: ctx.req.headers.cookie }
         : undefined,

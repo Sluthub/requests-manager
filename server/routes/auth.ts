@@ -23,6 +23,37 @@ import { z } from 'zod';
 
 const authRoutes = Router();
 
+const jellyfinUsername = z.string().min(1);
+const jellyfinSetup = z.object({
+  hostname: z
+    .string()
+    .refine(
+      (host) =>
+        net.isIPv4(host) ||
+        (host.startsWith('[') &&
+          host.endsWith(']') &&
+          net.isIPv6(host.slice(1, -1))) ||
+        validator.isFQDN(host, { require_tld: false, allow_underscores: true })
+    ),
+  port: z.number().int().min(1).max(65535).default(8096),
+  useSsl: z.boolean().default(false),
+  urlBase: z
+    .string()
+    .refine(
+      (base) =>
+        !base ||
+        (base.startsWith('/') &&
+          !base.startsWith('//') &&
+          !base.endsWith('/') &&
+          !/[?#\\\s]/.test(base))
+    )
+    .default(''),
+  serverType: z.union([
+    z.literal(MediaServerType.JELLYFIN),
+    z.literal(MediaServerType.EMBY),
+  ]),
+});
+
 export const quickConnectSecret = z.object({
   secret: z
     .string()
@@ -251,17 +282,15 @@ authRoutes.post('/jellyfin', authLimit, async (req, res, next) => {
     username?: string;
     password?: string;
     hostname?: string;
-    port?: number;
-    urlBase?: string;
-    useSsl?: boolean;
     email?: string;
     serverType?: number;
   };
 
-  //Make sure jellyfin login is enabled, but only if jellyfin && Emby is not already configured
+  const isSetup =
+    !settings.public.initialized &&
+    settings.main.mediaServerType === MediaServerType.NOT_CONFIGURED;
   if (
-    // media server not configured, allow login for setup
-    settings.main.mediaServerType != MediaServerType.NOT_CONFIGURED &&
+    !isSetup &&
     (settings.main.mediaServerLogin === false ||
       // media server is neither jellyfin or emby
       (settings.main.mediaServerType !== MediaServerType.JELLYFIN &&
@@ -270,30 +299,37 @@ authRoutes.post('/jellyfin', authLimit, async (req, res, next) => {
     return res.status(500).json({ error: 'Jellyfin login is disabled' });
   }
 
-  if (!body.username) {
+  const result = jellyfinUsername.safeParse(body?.username);
+  if (!result.success) {
     return res.status(500).json({ error: 'You must provide an username' });
-  } else if (settings.jellyfin.ip !== '' && body.hostname) {
+  }
+  const username = result.data;
+  let setup: z.infer<typeof jellyfinSetup> | undefined;
+  if (settings.jellyfin.ip === '') {
+    if (!isSetup) {
+      return res.status(500).json({ error: 'No hostname provided.' });
+    }
+    const parsed = jellyfinSetup.safeParse(body);
+    if (!parsed.success) {
+      if (!body.hostname) {
+        return res.status(500).json({ error: 'No hostname provided.' });
+      }
+      return next({ status: 400, message: ApiErrorCode.InvalidUrl });
+    }
+    setup = parsed.data;
+  } else if (body.hostname) {
     return res
       .status(500)
       .json({ error: 'Jellyfin hostname already configured' });
-  } else if (settings.jellyfin.ip === '' && !body.hostname) {
-    return res.status(500).json({ error: 'No hostname provided.' });
   }
 
+  const hostname = setup
+    ? getHostname({ ...setup, ip: setup.hostname })
+    : getHostname();
   try {
-    const hostname =
-      settings.jellyfin.ip !== ''
-        ? getHostname()
-        : getHostname({
-            useSsl: body.useSsl,
-            ip: body.hostname,
-            port: body.port,
-            urlBase: body.urlBase,
-          });
-
     // Try to find deviceId that corresponds to jellyfin user, else generate a new one
     let user = await userRepository.findOne({
-      where: { jellyfinUsername: body.username },
+      where: { jellyfinUsername: username },
       select: { id: true, jellyfinDeviceId: true },
     });
 
@@ -303,8 +339,8 @@ authRoutes.post('/jellyfin', authLimit, async (req, res, next) => {
       deviceId = 'BOT_seerr';
     } else if (user && user.jellyfinDeviceId) {
       deviceId = user.jellyfinDeviceId;
-    } else if (body.username) {
-      deviceId = Buffer.from(`BOT_seerr_${body.username}`).toString('base64');
+    } else {
+      deviceId = Buffer.from(`BOT_seerr_${username}`).toString('base64');
     }
 
     // First we need to attempt to log the user in to jellyfin
@@ -322,7 +358,7 @@ authRoutes.post('/jellyfin', authLimit, async (req, res, next) => {
     }
 
     const account = await jellyfinserver.login(
-      body.username,
+      username,
       body.password,
       clientIp
     );
@@ -424,10 +460,12 @@ authRoutes.post('/jellyfin', authLimit, async (req, res, next) => {
 
       settings.jellyfin.name = serverName;
       settings.jellyfin.serverId = account.User.ServerId;
-      settings.jellyfin.ip = body.hostname ?? '';
-      settings.jellyfin.port = body.port ?? 8096;
-      settings.jellyfin.urlBase = body.urlBase ?? '';
-      settings.jellyfin.useSsl = body.useSsl ?? false;
+      if (setup) {
+        settings.jellyfin.ip = setup.hostname;
+        settings.jellyfin.port = setup.port;
+        settings.jellyfin.urlBase = setup.urlBase;
+        settings.jellyfin.useSsl = setup.useSsl;
+      }
       settings.jellyfin.apiKey = apiKey;
       await settings.save();
       startJobs();
@@ -542,12 +580,7 @@ authRoutes.post('/jellyfin', authLimit, async (req, res, next) => {
             label: 'Auth',
             error: e.errorCode,
             status: e.statusCode,
-            hostname: getHostname({
-              useSsl: body.useSsl,
-              ip: body.hostname,
-              port: body.port,
-              urlBase: body.urlBase,
-            }),
+            hostname: setup ? hostname : undefined,
           }
         );
         return next({
@@ -566,12 +599,7 @@ authRoutes.post('/jellyfin', authLimit, async (req, res, next) => {
             label: 'Auth',
             error: e.errorCode,
             status: e.statusCode,
-            hostname: getHostname({
-              useSsl: body.useSsl,
-              ip: body.hostname,
-              port: body.port,
-              urlBase: body.urlBase,
-            }),
+            hostname: setup ? hostname : undefined,
           }
         );
         return next({
@@ -586,7 +614,7 @@ authRoutes.post('/jellyfin', authLimit, async (req, res, next) => {
             label: 'Auth',
             account: {
               ip: req.ip,
-              email: body.username,
+              email: username,
               password: '__REDACTED__',
             },
           }
@@ -603,7 +631,7 @@ authRoutes.post('/jellyfin', authLimit, async (req, res, next) => {
             label: 'Auth',
             account: {
               ip: req.ip,
-              email: body.username,
+              email: username,
             },
           }
         );
@@ -619,7 +647,7 @@ authRoutes.post('/jellyfin', authLimit, async (req, res, next) => {
             label: 'Auth',
             account: {
               ip: req.ip,
-              email: body.username,
+              email: username,
             },
           }
         );

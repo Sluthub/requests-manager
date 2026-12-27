@@ -16,6 +16,17 @@ function getAxios(radarr: RadarrAPI): AxiosInstance {
 describe('RadarrAPI removeMovie', () => {
   afterEach(() => mock.restoreAll());
 
+  it('refuses a nonnumeric lookup result before dispatching a delete', async () => {
+    const radarr = buildRadarr();
+    mock.method(getAxios(radarr), 'get', async () => ({
+      data: [{ id: 'invalid', title: 'Test Movie' }],
+    }));
+    const del = mock.method(getAxios(radarr), 'delete', async () => ({}));
+
+    await assert.rejects(() => radarr.removeMovie(550), /identifier/);
+    assert.strictEqual(del.mock.callCount(), 0);
+  });
+
   it('removes the movie when it exists in the library', async () => {
     const radarr = buildRadarr();
     mock.method(RadarrAPI.prototype, 'getMovieByTmdbId', async () => ({

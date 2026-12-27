@@ -76,6 +76,34 @@ describe('PlexTvAPI.getWatchlist metadata fetching', () => {
     cacheManager.getCache('plextv').flush();
   });
 
+  it('pins account and discovery requests to their respective services', async () => {
+    const api = new TestPlexTvAPI('test-token');
+    const calls: string[] = [];
+    api.installAdapter(async (config) => {
+      calls.push(`${config.baseURL}${config.url}`);
+      assert.equal(config.maxRedirects, 0);
+      if (isWatchlistRequest(config.url)) {
+        assert.equal(config.validateStatus?.(304), true);
+        assert.equal(config.validateStatus?.(302), false);
+        const page = watchlistResponse(2);
+        page.MediaContainer.Metadata[0].ratingKey = 'not/a/key';
+        return axiosResponse(config, page);
+      }
+      if (isMetadataRequest(config.url)) {
+        return axiosResponse(config, metadataResponse('rk-2'));
+      }
+      return axiosResponse(config, { user: { id: 1 } });
+    });
+
+    assert.equal((await api.getUser()).id, 1);
+    assert.equal((await api.getWatchlist()).items.length, 1);
+    assert.deepEqual(calls, [
+      'https://plex.tv/users/account.json',
+      'https://discover.provider.plex.tv/library/sections/watchlist/all',
+      'https://discover.provider.plex.tv/library/metadata/rk-2',
+    ]);
+  });
+
   it('limits concurrent metadata requests', async () => {
     const itemCount = 12;
     let inFlight = 0;

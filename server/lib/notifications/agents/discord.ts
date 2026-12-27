@@ -11,7 +11,6 @@ import type { NotificationAgentDiscord } from '@server/lib/settings';
 import { NotificationAgentKey, getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 import type { AvailableLocale } from '@server/types/languages';
-import axios from 'axios';
 import {
   Notification,
   hasNotificationType,
@@ -19,6 +18,7 @@ import {
 } from '..';
 import type { NotificationAgent, NotificationPayload } from './agent';
 import { BaseAgent } from './agent';
+import { postNotification } from './endpoint';
 
 const isValidSnowflake = (id: string): boolean =>
   DISCORD_SNOWFLAKE_REGEX.test(id);
@@ -313,35 +313,31 @@ class DiscordAgent
         ? (payload.notifyUser?.settings?.locale as AvailableLocale)
         : (settings.options.locale as AvailableLocale);
 
-      const webhookUrl = new URL(settings.options.webhookUrl);
-      if (settings.options.webhookThreadId) {
-        webhookUrl.searchParams.set(
-          'thread_id',
-          settings.options.webhookThreadId
-        );
-      }
-
-      await axios.post(webhookUrl.toString(), {
-        username: settings.options.botUsername
-          ? settings.options.botUsername
-          : getSettings().main.applicationTitle,
-        avatar_url: settings.options.botAvatarUrl,
-        embeds: [this.buildEmbed(type, payload, locale)],
-        content: userMentions.join(' '),
-        allowed_mentions: {
-          users: allowedUserIds,
-          roles: allowedRoleIds,
-        },
-      } as DiscordWebhookPayload);
+      await postNotification(
+        'discord',
+        settings.options.webhookUrl,
+        getSettings().notifications.agents.discord.options.webhookUrl,
+        {
+          username: settings.options.botUsername
+            ? settings.options.botUsername
+            : getSettings().main.applicationTitle,
+          avatar_url: settings.options.botAvatarUrl,
+          embeds: [this.buildEmbed(type, payload, locale)],
+          content: userMentions.join(' '),
+          allowed_mentions: {
+            users: allowedUserIds,
+            roles: allowedRoleIds,
+          },
+        } as DiscordWebhookPayload,
+        { threadId: settings.options.webhookThreadId }
+      );
 
       return true;
-    } catch (e) {
+    } catch {
       logger.error('Error sending Discord notification', {
         label: 'Notifications',
         type: Notification[type],
         subject: payload.subject,
-        errorMessage: e.message,
-        response: e?.response?.data,
       });
 
       return false;

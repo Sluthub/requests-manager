@@ -12,11 +12,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import {
   EMBEDDING,
   addLabel,
-  dotProduct,
   fetchIssues,
   getIssue,
-  issueText,
   postComment,
+  selectCandidates,
 } from './utils.mjs';
 
 const TOP_K = 5;
@@ -39,28 +38,6 @@ function loadIndex(path) {
   const data = JSON.parse(readFileSync(path, 'utf-8'));
   console.log(`Loaded index with ${data.issues.length} issues`);
   return data;
-}
-
-function findSimilar(
-  queryEmbedding,
-  index,
-  { topK = TOP_K, threshold = EMBEDDING.threshold, excludeNumber } = {}
-) {
-  const { issues, embeddings } = index;
-  if (!issues.length) return [];
-
-  const scored = issues.map((issue, i) => ({
-    ...issue,
-    score: dotProduct(queryEmbedding, embeddings[i]),
-  }));
-
-  return scored
-    .sort((a, b) => b.score - a.score)
-    .filter(
-      (c) =>
-        c.score >= threshold && (!excludeNumber || c.number !== excludeNumber)
-    )
-    .slice(0, topK);
 }
 
 const CONFIRM_SYSTEM_PROMPT = `You are a GitHub issue triage assistant. You will be given a NEW issue and one \
@@ -242,18 +219,7 @@ async function main() {
     dtype: 'fp32',
   });
 
-  const text = issueText(issue.title, issue.body);
-  const output = await extractor([text], {
-    pooling: EMBEDDING.pooling,
-    normalize: true,
-  });
-  const queryEmbedding = output.tolist()[0];
-
-  let candidates = findSimilar(queryEmbedding, index, {
-    topK: TOP_K,
-    threshold: EMBEDDING.threshold,
-    excludeNumber: issue.number,
-  });
+  let candidates = await selectCandidates(issue, index, TOP_K, extractor);
 
   if (!candidates.length) {
     console.log('No similar issues found above threshold - done');

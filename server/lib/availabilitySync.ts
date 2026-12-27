@@ -912,15 +912,12 @@ class AvailabilitySync {
 
         if (plexMedia) {
           if (
-            plexMedia &&
             media.mediaType === 'movie' &&
             plexMedia.Media?.length &&
             !plexMedia.Media.some((mediaItem) => (mediaItem.width ?? 0) >= 2000)
           ) {
             plexMedia = undefined;
-          }
-
-          if (plexMedia && media.mediaType === 'tv') {
+          } else if (media.mediaType === 'tv') {
             const cachedSeasons = this.plexSeasonsCache[ratingKey4k];
             if (cachedSeasons?.length) {
               let has4kInAnySeason = false;
