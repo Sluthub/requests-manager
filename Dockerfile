@@ -50,10 +50,6 @@ RUN pnpm build
 
 RUN rm -rf .next/cache
 
-# Keep the registry archive out of the final image by mounting it from this stage.
-FROM scratch AS npm-runtime-archive
-ADD --checksum=sha256:ee5fc68e724c4bdba38db9d96d9c661d4e736e4be7001ae44d2fbbaa52159514 https://registry.npmjs.org/npm/-/npm-11.21.3.tgz /npm.tgz
-
 FROM node:26.15.1-alpine3.24@sha256:dd6f241b9c59c6b93629e3b597f4581a834bce342b9834a68cd6cb264abe113f
 ARG SOURCE_DATE_EPOCH
 ARG COMMIT_TAG
@@ -69,26 +65,12 @@ RUN apk add --no-cache tzdata \
     'libssl3>=3.5.10-r0' \
     'zlib>=1.4-r0'
 
-# Replace the complete npm release so old bundled dependencies are absent at runtime.
-RUN --network=none --mount=type=bind,from=npm-runtime-archive,source=/npm.tgz,target=/tmp/npm-runtime.tgz \
-    set -eu; \
-    staging_dir="$(mktemp -d)"; \
-    tar -xzf /tmp/npm-runtime.tgz -C "$staging_dir"; \
+# Package managers are only needed in the build stages.
+RUN --network=none set -eu; \
+    rm /usr/local/bin/npm /usr/local/bin/npx; \
     rm -rf /usr/local/lib/node_modules/npm; \
-    mv "$staging_dir/package" /usr/local/lib/node_modules/npm; \
-    rmdir "$staging_dir"; \
-    node -e 'const assert = require("node:assert/strict"); \
-      const { readFileSync } = require("node:fs"); \
-      const root = "/usr/local/lib/node_modules/npm/"; \
-      for (const [path, version] of [ \
-        ["package.json", "11.21.3"], \
-        ["node_modules/undici/package.json", "6.29.1"], \
-        ["node_modules/brace-expansion/package.json", "5.0.12"] \
-      ]) assert.equal(JSON.parse(readFileSync(root + path, "utf8")).version, version, path);'; \
-    test -x /usr/local/bin/npm; \
-    test -x /usr/local/bin/npx; \
-    test "$(readlink -f /usr/local/bin/npm)" = /usr/local/lib/node_modules/npm/bin/npm-cli.js; \
-    test "$(readlink -f /usr/local/bin/npx)" = /usr/local/lib/node_modules/npm/bin/npx-cli.js
+    test ! -e /usr/local/lib/node_modules/npm; \
+    if command -v npm || command -v npx; then exit 1; fi
 
 USER node:node
 
@@ -99,9 +81,15 @@ COPY --chown=node:node --from=prod-deps /app/node_modules ./node_modules
 COPY --chown=node:node --from=build /app/.next ./.next
 COPY --chown=node:node --from=build /app/dist ./dist
 
-RUN touch config/DOCKER && \
+# A lifecycle change must be reflected in the direct production command below.
+RUN node -e 'const { scripts } = require("./package.json"); \
+      const assert = require("node:assert/strict"); \
+      assert.equal(scripts.start, "NODE_ENV=production node dist/index.js"); \
+      assert.equal(scripts.prestart, undefined); \
+      assert.equal(scripts.poststart, undefined);' && \
+  touch config/DOCKER && \
   echo "{\"commitTag\": \"${COMMIT_TAG}\"}" > committag.json
 
 EXPOSE 5055
 
-CMD [ "npm", "start" ]
+CMD [ "env", "NODE_ENV=production", "node", "dist/index.js" ]
