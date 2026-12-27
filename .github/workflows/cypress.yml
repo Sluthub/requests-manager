@@ -6,7 +6,10 @@ on:
   pull_request:
     branches: ['*']
     paths:
-      - '{src,server,config,cypress}/**'
+      - 'src/**'
+      - 'server/**'
+      - 'config/**'
+      - 'cypress/**'
       - 'cypress.config.ts'
       - 'bin/wait-for-test-server.mjs'
       - 'package.json'
@@ -19,7 +22,10 @@ on:
   push:
     branches: [develop]
     paths:
-      - '{src,server,config,cypress}/**'
+      - 'src/**'
+      - 'server/**'
+      - 'config/**'
+      - 'cypress/**'
       - 'cypress.config.ts'
       - 'bin/wait-for-test-server.mjs'
       - 'package.json'

@@ -4,14 +4,18 @@ import { getHostname } from '@server/utils/getHostname';
 import { userAgentRequestInterceptor } from '@server/utils/userAgent';
 import axios, { type AxiosInstance } from 'axios';
 import rateLimit, { type rateLimitOptions } from 'axios-rate-limit';
-import { createHash } from 'crypto';
+import { createHash, randomUUID } from 'crypto';
 import { promises } from 'fs';
-import mime from 'mime';
+
 import path, { join } from 'path';
 import {
-  imageCacheFile,
+  cacheEntry,
+  cacheHeader,
+  cacheHeaderSize,
+  imageExtension,
   imageRedirectAllowed,
   imageRequest,
+  readCacheMetadata,
 } from './imageproxyPaths';
 
 type ImageResponse = {
@@ -46,9 +50,28 @@ class ImageProxy {
         if (stat.isDirectory()) {
           const imageFiles = await promises.readdir(filePath);
 
-          for (const imageFile of imageFiles) {
-            const [, expireAtSt] = imageFile.split('.');
-            const expireAt = Number(expireAtSt);
+          for (const imageFile of imageFiles.includes(cacheEntry)
+            ? [cacheEntry]
+            : imageFiles) {
+            if (imageFile.endsWith('.tmp')) continue;
+            const header = Buffer.alloc(cacheHeaderSize);
+            if (imageFile === cacheEntry) {
+              const handle = await promises.open(
+                join(filePath, cacheEntry),
+                'r'
+              );
+              try {
+                await handle.read(header, 0, cacheHeaderSize, 0);
+              } finally {
+                await handle.close();
+              }
+            }
+            let expireAt: number;
+            try {
+              expireAt = readCacheMetadata(imageFile, header).expireAt;
+            } catch {
+              continue;
+            }
             const now = Date.now();
 
             if (now > expireAt) {
@@ -56,6 +79,7 @@ class ImageProxy {
                 recursive: true,
               });
               deletedImages += 1;
+              break;
             }
           }
         }
@@ -151,7 +175,6 @@ class ImageProxy {
     this.cacheVersion = options.cacheVersion ?? 1;
     this.key = key;
     this.axios = axios.create({
-      allowAbsoluteUrls: false,
       headers: options.headers,
     });
     this.axios.interceptors.request.use(proxyRequestInterceptor);
@@ -239,11 +262,13 @@ class ImageProxy {
       const files = await promises.readdir(directory);
       const now = Date.now();
 
-      for (const file of files) {
-        const [maxAgeSt, expireAtSt, etag, extension] = file.split('.');
+      for (const file of files.includes(cacheEntry) ? [cacheEntry] : files) {
+        if (file.endsWith('.tmp')) continue;
         const buffer = await promises.readFile(join(directory, file));
-        const expireAt = Number(expireAtSt);
-        const maxAge = Number(maxAgeSt);
+        const { expireAt, maxAge, etag, extension } = readCacheMetadata(
+          file,
+          buffer
+        );
 
         return {
           meta: {
@@ -255,7 +280,8 @@ class ImageProxy {
             cacheKey,
             cacheMiss: false,
           },
-          imageBuffer: buffer,
+          imageBuffer:
+            file === cacheEntry ? buffer.subarray(cacheHeaderSize) : buffer,
         };
       }
     } catch {
@@ -276,13 +302,13 @@ class ImageProxy {
         this.baseUrl,
         getHostname
       );
-      const response = await this.axios.get(resource, {
-        baseURL,
+      const response = await this.axios.get(`${baseURL}/${resource}`, {
         beforeRedirect: (destination) => {
           if (!imageRedirectAllowed(baseURL, destination)) {
             throw new Error('Invalid image redirect');
           }
         },
+        maxContentLength: 32 * 1024 * 1024,
         responseType: 'arraybuffer',
       });
 
@@ -291,10 +317,7 @@ class ImageProxy {
       const contentTypeHeader = response.headers['content-type'];
       const contentType =
         typeof contentTypeHeader === 'string' ? contentTypeHeader : '';
-      const extension = (mime.getExtension(contentType) || '').replace(
-        /[^\w-]/g,
-        ''
-      );
+      const extension = await imageExtension(buffer, contentType);
 
       const cacheControl = response.headers['cache-control'];
       let maxAge = Number(
@@ -351,14 +374,23 @@ class ImageProxy {
     buffer: Buffer,
     etag: string
   ) {
-    const filename = imageCacheFile(dir, maxAge, expireAt, etag, extension);
-
-    await promises.rm(dir, { force: true, recursive: true }).catch(() => {
-      // do nothing
-    });
+    const header = cacheHeader(maxAge, expireAt, etag, extension);
 
     await promises.mkdir(dir, { recursive: true });
-    await promises.writeFile(filename, buffer, { flag: 'wx' });
+    const pending = join(dir, randomUUID() + '.tmp');
+    const handle = await promises.open(pending, 'wx');
+    try {
+      try {
+        await handle.writeFile(header);
+        await handle.writeFile(buffer);
+      } finally {
+        await handle.close();
+      }
+      await promises.rename(pending, join(dir, cacheEntry));
+    } catch (error) {
+      await promises.unlink(pending).catch(() => undefined);
+      throw error;
+    }
   }
 
   private getCacheKey(path: string) {
