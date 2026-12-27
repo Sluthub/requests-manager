@@ -333,7 +333,7 @@ authRoutes.post('/jellyfin', authLimit, async (req, res, next) => {
       select: { id: true, jellyfinDeviceId: true },
     });
 
-    let deviceId = 'BOT_seerr';
+    let deviceId: string;
     if (user && user.id === 1) {
       // Admin is always BOT_seerr
       deviceId = 'BOT_seerr';
